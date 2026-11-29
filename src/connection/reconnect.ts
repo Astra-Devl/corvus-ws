@@ -36,6 +36,14 @@ export interface ReconnectOptions extends BackoffOptions {
   maxAttempts?: number
   /** Override keputusan reconnect. Default: berdasarkan kode disconnect. */
   shouldReconnect?: (error: Error) => boolean
+  /**
+   * Batas restart 515 (`restartRequired`) beruntun tanpa pernah mencapai `open` (default 5).
+   * 515 normal terjadi sekali tepat setelah pairing; bila server terus mengirimnya, restart
+   * berikutnya dihitung sebagai percobaan biasa (dengan backoff) agar tidak berputar tanpa henti.
+   */
+  maxRestartAttempts?: number
+  /** Jeda sebelum restart 515 (ms, default 250) agar penulisan kredensial & penutupan socket lama tuntas. */
+  restartDelayMs?: number
 }
 
 export interface ReconnectEventMap {
@@ -56,6 +64,9 @@ export class ReconnectManager implements SocketModule {
   readonly #policy: BackoffPolicy
   readonly #maxAttempts: number
   readonly #shouldReconnect: (error: Error) => boolean
+  readonly #maxRestarts: number
+  readonly #restartDelayMs: number
+  #restarts = 0
   #off: (() => void) | undefined
   #timer: ReturnType<typeof setTimeout> | undefined
   #attempt = 0
@@ -64,6 +75,8 @@ export class ReconnectManager implements SocketModule {
   constructor(options: ReconnectOptions = {}) {
     this.#policy = new BackoffPolicy(options)
     this.#maxAttempts = options.maxAttempts ?? Number.POSITIVE_INFINITY
+    this.#maxRestarts = Math.max(options.maxRestartAttempts ?? 5, 0)
+    this.#restartDelayMs = Math.max(options.restartDelayMs ?? 250, 0)
     this.#shouldReconnect =
       options.shouldReconnect ?? ((error) => isReconnectable(getDisconnectCode(error)))
   }
@@ -83,6 +96,7 @@ export class ReconnectManager implements SocketModule {
     this.#off = ctx.ev.on('connection.update', (update) => {
       if (update.connection === 'open') {
         this.#attempt = 0
+        this.#restarts = 0
         this.#cancelTimer()
       } else if (update.connection === 'close') {
         this.#onClose(ctx, update.lastDisconnect?.error)
@@ -111,8 +125,10 @@ export class ReconnectManager implements SocketModule {
     if (!this.#enabled || !ctx.config.autoReconnect || !error) return
     if (!this.#shouldReconnect(error)) return
 
-    // restartRequired (mis. setelah pairing) disambung segera, tanpa menghitung percobaan
-    const immediate = getDisconnectCode(error) === DisconnectReason.restartRequired
+    // restartRequired (515, mis. setelah pairing) disambung cepat tanpa menghitung percobaan,
+    // tetapi hanya sampai `maxRestartAttempts` kali berturut-turut tanpa pernah `open`.
+    let immediate = getDisconnectCode(error) === DisconnectReason.restartRequired
+    if (immediate && ++this.#restarts > this.#maxRestarts) immediate = false
     if (!immediate) {
       if (this.#attempt >= this.#maxAttempts) {
         this.events.emit('reconnect.giveup', { attempts: this.#attempt, error })
@@ -122,7 +138,7 @@ export class ReconnectManager implements SocketModule {
     }
 
     const attempt = this.#attempt
-    const delayMs = immediate ? 0 : this.#policy.delayFor(attempt)
+    const delayMs = immediate ? this.#restartDelayMs : this.#policy.delayFor(attempt)
     this.events.emit('reconnect.scheduled', { attempt, delayMs, error })
 
     this.#cancelTimer()
