@@ -67,8 +67,11 @@ export interface DisconnectSignal {
 export function parseStreamError(node: BinaryNode): DisconnectSignal {
   const child = Array.isArray(node.content) ? node.content[0] : undefined
   const reason = child?.tag ?? 'unknown'
+  // Tanpa atribut `code` yang valid, JANGAN dianggap `restartRequired`: restart langsung tanpa
+  // hitungan percobaan akan berulang tanpa henti bila server terus mengirim error yang sama.
+  // `connectionClosed` tetap bisa disambung ulang, tetapi dengan exponential backoff.
   let statusCode = Number(node.attrs.code)
-  if (!Number.isFinite(statusCode) || statusCode <= 0) statusCode = DisconnectReason.restartRequired
+  if (!Number.isFinite(statusCode) || statusCode <= 0) statusCode = DisconnectReason.connectionClosed
 
   if (reason === 'conflict') {
     statusCode =
