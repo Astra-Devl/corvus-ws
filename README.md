@@ -158,6 +158,43 @@ const sock = makeSocket({
 | `badSession` | 500 | ❌ |
 | `restartRequired` | 515 | ✅ |
 
+### Error 515 (`restartRequired`) setelah pairing
+
+515 **normal**: server menutup stream sekali tepat setelah QR/pairing code berhasil. Library menyimpan kredensial
+(di-flush) *sebelum* membalas `pair-success`, lalu `reconnect` otomatis memulai ulang socket dengan payload login.
+
+- Jangan membuat socket baru sendiri di `connection === 'close'` selagi `reconnect` aktif (default): dua socket
+  dengan kredensial sama saling mengusir (440). Pilih salah satu: biarkan auto-reconnect, atau `reconnect: false`
+  lalu buat ulang socket sendiri (cek dengan `isRestartRequired(lastDisconnect?.error)`).
+- Restart 515 beruntun tanpa pernah `open` dibatasi `maxRestartAttempts` (default 5), setelah itu memakai backoff.
+- `stream:error` tanpa atribut `code` kini menjadi `connectionClosed` (backoff), bukan 515.
+
+### Fitur tambahan (`sock.*`)
+
+```js
+// Stiker animasi + audio (stiker lalu pesan suara yang mengutip stiker). GIF/MP4 dikonversi (butuh ffmpeg)
+await sock.sendStickerAudio(jid, { sticker: './kucing.mp4', audio: './meong.ogg', packName: 'Astra' })
+
+// Cek channel dari tautan: id (...@newsletter), nama, deskripsi, pengikut
+const info = await sock.getChannelInfo('https://whatsapp.com/channel/0029Va...')
+// Buat channel (+ foto opsional)
+const ch = await sock.createChannel('Kanal Astra', { description: 'Info', picture: './logo.jpg' })
+
+// Jawaban bergaya Meta AI (edit bertahap); sumber boleh string atau stream token LLM
+await sock.sendAiResponse(jid, 'Halo! Ini jawabannya...', { quoted: m, thinkingText: '🤖 Berpikir…' })
+
+// Rich Message dari HTML
+await sock.sendRichMessage(jid, { html: '<b>Promo</b><ul><li>Diskon</li></ul><a href="https://astra.id">Beli</a>', linkButtons: true })
+
+await sock.sendPoll(jid, 'Pilih?', ['A', 'B'], { selectableCount: 1 })
+await sock.sendEvent(jid, { name: 'Rapat', startDate: new Date('2026-12-01T10:00:00Z') })
+await sock.sendCarousel(jid, { cards: [...] })
+await sock.sendCtaUrl(jid, { body: 'Halo', buttonText: 'Buka', url: 'https://astra.id' })
+```
+
+Catatan: Doc-ID channel bawaan (`DEFAULT_CHANNEL_QUERY_IDS`) bisa kedaluwarsa; timpa lewat `channelQueryIds`.
+
+
 ### Opsi `makeSocket`
 
 | Opsi | Keterangan |
