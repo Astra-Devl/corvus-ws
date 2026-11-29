@@ -151,10 +151,17 @@ export class PairingManager implements SocketModule {
   handlePaired(update: CredsUpdate): void {
     const ctx = this.#ctx
     this.#clearTimers()
-    this.state.transition('paired')
 
+    // Kredensial dipancarkan lebih dulu: status pairing (mis. `expired` / `cancelled`) tidak boleh
+    // membuat akun yang sudah sah di server gagal tersimpan.
     const creds: CredsUpdate = { ...update, registered: true, pairingCode: undefined }
     ctx?.ev.emit('creds.update', creds)
+    try {
+      this.state.transition('paired')
+    } catch {
+      this.state.reset()
+      this.state.transition('paired')
+    }
     ctx?.ev.emit('connection.update', { isNewLogin: true, qr: undefined })
     this.events.emit('pairing.success', { me: update.me })
   }
