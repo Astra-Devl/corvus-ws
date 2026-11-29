@@ -1,6 +1,6 @@
 {
   "name": "corvus-ws",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "description": "An independently built WhatsApp bot library",
   "keywords": [
     "whatsapp",
@@ -62,7 +62,7 @@
     "format:check": "prettier --check src proto tests",
     "proto:generate": "tsx scripts/generate-proto.cjs",
     "proto:validate": "tsx scripts/validate-proto.cjs",
-    "test": "npm run test:unit && npm run test:proto && npm run test:version && npm run test:integration && npm run test:pairing && npm run test:lid && npm run test:buttons && npm run test:features && npm run test:ai",
+    "test": "npm run test:unit && npm run test:proto && npm run test:version && npm run test:integration && npm run test:pairing && npm run test:lid && npm run test:buttons && npm run test:features && npm run test:ai && npm run test:515 && npm run test:new",
     "test:unit": "tsx tests/utils/utils-and-internal.smoke.mts",
     "test:proto": "tsx tests/proto/proto.smoke.mts",
     "test:version": "tsx tests/version/version.smoke.mts",
@@ -73,7 +73,9 @@
     "test:lid": "tsx tests/integration/lid-support.smoke.mts",
     "test:buttons": "tsx tests/integration/buttons.smoke.mts",
     "test:features": "tsx tests/integration/features.smoke.mts",
-    "test:ai": "tsx tests/integration/ai.smoke.mts"
+    "test:ai": "tsx tests/integration/ai.smoke.mts",
+    "test:515": "tsx tests/integration/restart-515.smoke.mts",
+    "test:new": "tsx tests/integration/new-features.smoke.mts"
   },
   "peerDependencies": {
     "sharp": ">=0.33.0",
