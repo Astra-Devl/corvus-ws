@@ -24,6 +24,7 @@ export * from './version/index.js'
 
 export { proto, ProtoRegistry, type ProtoType, type ProtoNamespace } from '../proto/index.js'
 export { makeSocket, type MakeSocketOptions, type CorvusClient, type CorvusClientCore, type PairSuccessContext } from './make-socket.js'
+export { createSockExtras, type SockExtras, type StickerAudioInput, type StickerAudioResult, type CreateChannelOptions, type CreatedChannel, type CtaUrlInput } from './sock-extras.js'
 export type { SockApi, SockContextShortcuts, SockExternalAdReply, SockMediaFields, SockHeader, SockCarouselInput, SockMessageContent, SockMediaSource, SockChatModification, SockSendMessage } from './sock-api.js'
 export { makeSocket as default } from './make-socket.js'
 export { FeatureFlags, DEFAULT_FLAGS, type FeatureFlagName } from './internal/feature-flags.js'
@@ -41,7 +42,7 @@ export { TcTokenStore, isTcTokenExpired, shouldSendNewTcToken, type TcTokenEntry
 export * from './gobiz/gobiz.js'
 export type { GobizApi, GobizSendOptions, GobizTemplate } from './gobiz/gobiz-api.js'
 export type { ContextInfoInput, ExternalAdReplyInput, ForwardedNewsletterInput } from './messages/context-input.js'
-export { parseChannelCode, channelUrl } from './channels/channel-url.js'
+export { parseChannelCode, parseChannelUrl, channelUrl, type ParsedChannelUrl } from './channels/channel-url.js'
 
 export { AiAgent, createAi, type AiConfig, type AiAskInput, type AiProviderConfig, type AiTriggers } from './ai/agent.js'
 export { createGeminiProvider, createGroqProvider, createOpenAICompatibleProvider, createFailoverProvider, type ProviderOptions } from './ai/providers.js'
