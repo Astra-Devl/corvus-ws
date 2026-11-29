@@ -19,6 +19,7 @@ import type {
 import type { SendOptions } from './messages/send-message.js'
 import type { WAMessage } from './messages/message-utils.js'
 import type { PrivacyCategory, PrivacyValue } from './privacy/privacy-types.js'
+import { createSockExtras, type SockExtras } from './sock-extras.js'
 
 /** Sumber media: URL/path (string), Buffer, atau `{ url | path | buffer | stream }`. */
 export type SockMediaSource = string | Uint8Array | MediaSource
@@ -349,7 +350,7 @@ export function createSockApi(c: CorvusClientCore) {
   }
 }
 
-export type SockApi = ReturnType<typeof createSockApi> & GobizApi & {
+export type SockApi = ReturnType<typeof createSockApi> & GobizApi & SockExtras & {
   /** Akun yang sedang login (`id`, `name`, ...). `undefined` sebelum login. */
   readonly user: AuthCreds['me']
 }
@@ -358,7 +359,7 @@ export type SockApi = ReturnType<typeof createSockApi> & GobizApi & {
 export function attachSockApi(core: CorvusClientCore): CorvusClientCore & SockApi {
   const base = createSockApi(core)
   // fungsi GoBiz sengaja dipisah dari fitur kirim pesan (src/gobiz)
-  const client = Object.assign(core, base, createGobizApi(base.sendMessage)) as CorvusClientCore & SockApi
+  const client = Object.assign(core, base, createGobizApi(base.sendMessage), createSockExtras(core, base.sendMessage)) as CorvusClientCore & SockApi
   Object.defineProperty(client, 'user', { get: () => core.auth.creds.me, enumerable: true })
   return client
 }
