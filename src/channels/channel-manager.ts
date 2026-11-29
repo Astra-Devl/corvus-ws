@@ -12,7 +12,8 @@ import {
   buildLiveUpdates,
   parseChannelMessages,
 } from './channel-messages.js'
-import type { ChannelMessage, ChannelMetadata, ChannelOperation, ChannelQueryIds, ReactionCodes } from './channel-types.js'
+import { DEFAULT_CHANNEL_QUERY_IDS, type ChannelInfo, type ChannelMessage, type ChannelMetadata, type ChannelOperation, type ChannelQueryIds, type ReactionCodes } from './channel-types.js'
+import { channelUrl, parseChannelUrl } from './channel-url.js'
 
 export interface MexResult {
   data?: Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -74,7 +75,7 @@ export interface ChannelManagerOptions {
   sendNode: (node: BinaryNode) => Promise<void>
   generateTag: () => string
   codec: MessageCodec
-  /** Doc-ID `w:mex` per operasi; operasi tanpa ID akan gagal dengan `ERR_NOT_CONFIGURED`. */
+  /** Doc-ID `w:mex` per operasi; menimpa `DEFAULT_CHANNEL_QUERY_IDS`. */
   queryIds?: ChannelQueryIds
 }
 
@@ -86,7 +87,7 @@ export class ChannelManager {
   }
 
   async #mex(operation: ChannelOperation, variables: Record<string, unknown>): Promise<MexResult> {
-    const queryId = this.#opts.queryIds?.[operation]
+    const queryId = this.#opts.queryIds?.[operation] ?? DEFAULT_CHANNEL_QUERY_IDS[operation]
     if (!queryId) {
       throw new ChannelError(`Channel operation "${operation}" needs a query id (queryIds.${operation})`, { code: 'ERR_NOT_CONFIGURED' })
     }
@@ -111,6 +112,34 @@ export class ChannelManager {
       input: { key, type: type.toUpperCase(), view_role: 'GUEST' },
     })
     return extractChannelMetadata(Object.values(res.data ?? {})[0] as Record<string, unknown> | undefined)
+  }
+
+  /**
+   * Cek saluran dari tautan (`https://whatsapp.com/channel/<kode>`) atau kode undangan:
+   * mengembalikan ID saluran (`...@newsletter`), nama, deskripsi, jumlah pengikut, dst.
+   * Melempar `ChannelError` bila saluran tidak ditemukan.
+   */
+  async info(urlOrCode: string): Promise<ChannelInfo> {
+    const { code } = parseChannelUrl(urlOrCode)
+    const meta = await this.metadata('invite', code)
+    if (!meta?.id) throw new ChannelError('Saluran tidak ditemukan untuk URL/kode tersebut', { code: 'ERR_CHANNEL_NOT_FOUND', statusCode: 404, data: { code } })
+    const invite = meta.invite ?? code
+    return {
+      ...meta,
+      invite,
+      url: channelUrl(invite),
+      pictureUrl: meta.pictureDirectPath ? `https://pps.whatsapp.net${meta.pictureDirectPath}` : undefined,
+    }
+  }
+
+  /**
+   * Ganti foto saluran. `image` harus JPEG persegi (disarankan 640×640); `sock.newsletterCreate`
+   * menyiapkannya otomatis bila `sharp` tersedia.
+   */
+  async updatePicture(jid: string, image: Uint8Array): Promise<void> {
+    assertChannelJid(jid)
+    if (!image?.length) throw new ChannelError('Gambar saluran kosong', { code: 'ERR_VALIDATION' })
+    await this.#mex('update', { newsletter_id: jid, updates: { picture: Buffer.from(image).toString('base64'), settings: null } })
   }
 
   async follow(jid: string): Promise<void> {
