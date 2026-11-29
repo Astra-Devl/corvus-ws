@@ -28,6 +28,11 @@ export function isLoggedOut(error: Error | undefined): boolean {
   return getDisconnectCode(error) === DisconnectReason.loggedOut
 }
 
+/** `true` untuk 515 (`restartRequired`): normal tepat setelah pairing; socket harus dibuat ulang. */
+export function isRestartRequired(error: Error | undefined): boolean {
+  return getDisconnectCode(error) === DisconnectReason.restartRequired
+}
+
 export function createDisconnectError(
   reason: DisconnectReason,
   message: string,
