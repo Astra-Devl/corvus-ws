@@ -366,6 +366,11 @@ export function makeSocket(options: MakeSocketOptions): CorvusClient {
     // Penanganan bawaan: verifikasi ADV, tandatangani identitas perangkat, simpan akun.
     try {
       const { creds, reply } = configureSuccessfulPairing(node, auth.creds)
+      // Server menutup stream dengan 515 (restartRequired) sesaat setelah menerima `reply`.
+      // Karena itu identitas akun DISIMPAN DULU (di-flush ke penyimpanan) sebelum membalas;
+      // bila tidak, socket bisa tertutup sebelum kredensial tertulis dan sesi hilang.
+      auth.update({ ...creds, registered: true, pairingCode: undefined })
+      await auth.flush()
       await sendNode(reply)
       pairing.handlePaired(creds)
     } catch (error) {
