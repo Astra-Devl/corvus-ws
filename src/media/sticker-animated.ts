@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { MediaError } from '../core/errors.js'
 import { getOggOpusDuration } from './audio.js'
-import { withLocalFile, type MediaProcessor } from './media-processor.js'
+import { resolveFfmpegPath, withLocalFile, type MediaProcessor } from './media-processor.js'
 import { detectMime } from './media-types.js'
 import { addStickerExif, isAnimatedWebp, isWebp, STICKER_SIZE, type StickerMeta } from './stickers.js'
 import { probeImageSize } from './image.js'
@@ -17,7 +17,7 @@ export interface AnimatedStickerOptions {
   quality?: number
   /** Batas ukuran hasil (byte, default 500 KB; batas WhatsApp untuk stiker animasi). */
   maxBytes?: number
-  /** Path ffmpeg (default `ffmpeg`). */
+  /** Path ffmpeg (default: otomatis — `FFMPEG_PATH`, `ffmpeg` di PATH, lalu paket `ffmpeg-static`). */
   ffmpegPath?: string
   /** Processor media (sharp) untuk menormalkan WebP statis/animasi yang bukan 512×512. */
   processor?: MediaProcessor
@@ -75,10 +75,12 @@ export async function prepareAnimatedSticker(data: Buffer, options: AnimatedStic
     const filter = `fps=${fps},scale=${STICKER_SIZE}:${STICKER_SIZE}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${STICKER_SIZE}:${STICKER_SIZE}:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p`
     // turunkan kualitas bertahap sampai muat di batas ukuran
     let quality = Math.max(1, Math.min(options.quality ?? 50, 100))
+    const ffmpegPath = options.ffmpegPath ?? (await resolveFfmpegPath())
+    if (!ffmpegPath) throw new MediaError('ffmpeg tidak ditemukan: pasang ffmpeg, atau `npm i ffmpeg-static`, atau set FFMPEG_PATH', { code: 'ERR_MEDIA_UNSUPPORTED' })
     let out: Buffer | undefined
     for (let attempt = 0; attempt < 4; attempt++) {
       out = await withLocalFile({ buffer: data }, (path) =>
-        runFfmpeg(options.ffmpegPath ?? 'ffmpeg', ['-v', 'error', '-i', path, '-t', String(seconds), '-vf', filter, '-an', '-loop', '0', '-c:v', 'libwebp', '-q:v', String(quality), '-compression_level', '6', '-f', 'webp', '-']),
+        runFfmpeg(ffmpegPath, ['-v', 'error', '-i', path, '-t', String(seconds), '-vf', filter, '-an', '-loop', '0', '-c:v', 'libwebp', '-q:v', String(quality), '-compression_level', '6', '-f', 'webp', '-']),
       )
       if (out.length <= maxBytes) break
       quality = Math.max(5, quality - 15)
@@ -109,4 +111,26 @@ export function validateStickerAudio(audio: Uint8Array, maxSeconds = 30): number
     throw new MediaError(`Audio terlalu panjang (${seconds} dtk; maks. ${maxSeconds} dtk)`, { code: 'ERR_VALIDATION' })
   }
   return seconds
+}
+
+/**
+ * Pastikan data audio berupa berkas audio. Bila yang diberikan video (MP4/WebM/MOV/GIF-video), suaranya
+ * diekstrak menjadi OGG Opus dengan ffmpeg; data audio dikembalikan apa adanya.
+ */
+export async function ensureAudioInput(data: Buffer, options: { maxSeconds?: number; ffmpegPath?: string } = {}): Promise<Buffer> {
+  const mime = detectMime(data)
+  if (!mime?.startsWith('video/')) return data
+  const ffmpegPath = options.ffmpegPath ?? (await resolveFfmpegPath())
+  if (!ffmpegPath) throw new MediaError('ffmpeg tidak ditemukan: pasang ffmpeg, atau `npm i ffmpeg-static`, atau set FFMPEG_PATH', { code: 'ERR_MEDIA_UNSUPPORTED' })
+  const args = ['-v', 'error', '-i']
+  let out: Buffer
+  try {
+    out = await withLocalFile({ buffer: data }, (path) =>
+      runFfmpeg(ffmpegPath, [...args, path, '-vn', '-t', String(options.maxSeconds ?? 30), '-c:a', 'libopus', '-b:a', '48k', '-ac', '1', '-f', 'ogg', '-']),
+    )
+  } catch (cause) {
+    throw new MediaError('Video tidak memiliki suara yang bisa diambil', { code: 'ERR_VALIDATION', cause })
+  }
+  if (out.length === 0) throw new MediaError('Video tidak memiliki suara yang bisa diambil', { code: 'ERR_VALIDATION' })
+  return out
 }
