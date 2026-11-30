@@ -4,7 +4,7 @@ import type { ChannelInfo, ReactionCodes } from './channels/channel-types.js'
 import type { CorvusClientCore } from './make-socket.js'
 import { createLazyProcessor, createSharpProcessor, loadSharp } from './media/media-processor.js'
 import type { MediaSource } from './media/media-types.js'
-import { prepareAnimatedSticker, validateStickerAudio } from './media/sticker-animated.js'
+import { ensureAudioInput, prepareAnimatedSticker, validateStickerAudio } from './media/sticker-animated.js'
 import { detectMime } from './media/media-types.js'
 import { streamAiResponse, type AiStreamOptions, type AiStreamResult, type AiStreamSource } from './messages/ai-stream.js'
 import type { InteractiveButton } from './messages/button-types.js'
@@ -25,7 +25,7 @@ const toSource = (v: SockMediaSource): MediaSource => {
 export interface StickerAudioInput {
   /** Stiker animasi: WebP animasi, GIF, atau video (Buffer / URL / path / stream). GIF & video dikonversi dengan ffmpeg. */
   sticker: SockMediaSource
-  /** Audio pendamping (Buffer / URL / path). Format selain OGG Opus dikonversi otomatis (butuh ffmpeg). */
+  /** Audio pendamping (Buffer / URL / path). Boleh juga video bersuara; format selain OGG Opus dikonversi otomatis (butuh ffmpeg). */
   audio: SockMediaSource
   packName?: string
   publisher?: string
@@ -106,7 +106,8 @@ export function createSockExtras(c: CorvusClientCore, sendMessage: SockSendMessa
 
     // 1) siapkan & validasi keduanya SEBELUM mengirim apa pun (gagal cepat, tidak ada kiriman setengah jadi)
     const stickerBytes = await bytesOf(input.sticker)
-    const audioBytes = await bytesOf(input.audio)
+    // audio boleh berupa video (mis. MP4 bersuara): suaranya diekstrak lebih dulu
+    const audioBytes = await ensureAudioInput(await bytesOf(input.audio), { maxSeconds: input.maxAudioSeconds ?? 30 })
     validateStickerAudio(audioBytes, input.maxAudioSeconds ?? 30)
 
     let webp: Buffer = stickerBytes
