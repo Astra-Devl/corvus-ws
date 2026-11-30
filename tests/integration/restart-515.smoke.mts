@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import {
   makeSocket, createMemoryAuthState, createNodeCodec, NoiseHandler, ProtoWriter, readProto, protoBytes, sharedKey, generateKeyPair,
-  authJsonReplacer, authJsonReviver, createLogger, hmacSha256, getChild, getDisconnectCode, DisconnectReason, isRestartRequired,
+  authJsonReplacer, authJsonReviver, hmacSha256, getDisconnectCode, DisconnectReason, isRestartRequired,
   type MessageCodec, type BinaryNode,
 } from '../../src/index.ts'
 import { WA_ADV_ACCOUNT_SIG_PREFIX } from '../../src/auth/pairing-handshake.ts'
@@ -90,13 +90,13 @@ function pairSuccessFor(creds: any): BinaryNode {
 
 // 2. 515 beruntun tanpa pernah open -> dibatasi (backoff), tidak berputar tanpa henti
 {
-  const srv = await startServer((_n, _c) => {}, { autoSuccess: false })
+  const srv = await startServer(() => {}, { autoSuccess: false })
   const cl = makeSocket({ url: srv.url, auth: createMemoryAuthState(), codec, markOnlineOnConnect: false, store: false, postLogin: false, reconnect: { restartDelayMs: 5, maxRestartAttempts: 3, initialDelayMs: 150, factor: 1, jitter: 0, maxAttempts: 2 } })
   const sched: Array<{ attempt: number; delayMs: number }> = []; cl.reconnect!.events.on('reconnect.scheduled', (e) => sched.push({ attempt: e.attempt, delayMs: e.delayMs }))
   let giveUp = false; cl.reconnect!.events.on('reconnect.giveup', () => { giveUp = true })
-  srv.close = srv.close; let n = 0
+  let n = 0
   const origConns = srv.conns
-  const timer = setInterval(() => { while (n < origConns.length) { const c = origConns[n++]!; setTimeout(() => { try { c.send({ tag: 'stream:error', attrs: { code: '515' } } as BinaryNode) } catch {} }, 30) } }, 5)
+  const timer = setInterval(() => { while (n < origConns.length) { const c = origConns[n++]!; setTimeout(() => { try { c.send({ tag: 'stream:error', attrs: { code: '515' } } as BinaryNode) } catch { /* koneksi sudah tertutup */ } }, 30) } }, 5)
   await cl.connect().catch(() => undefined)
   await until(() => giveUp, 6000, 'giveup')
   clearInterval(timer)
