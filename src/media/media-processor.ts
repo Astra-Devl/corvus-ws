@@ -117,6 +117,28 @@ export async function hasFfmpeg(ffmpegPath = 'ffmpeg'): Promise<boolean> {
   }
 }
 
+let ffmpegPathCache: Promise<string | undefined> | undefined
+
+/**
+ * Cari binary ffmpeg: env `FFMPEG_PATH` → `ffmpeg` di PATH → paket opsional `ffmpeg-static`.
+ * Hasil di-cache; `undefined` bila tidak ada satu pun.
+ */
+export function resolveFfmpegPath(): Promise<string | undefined> {
+  return (ffmpegPathCache ??= (async () => {
+    const fromEnv = process.env.FFMPEG_PATH
+    if (fromEnv && (await hasFfmpeg(fromEnv))) return fromEnv
+    if (await hasFfmpeg('ffmpeg')) return 'ffmpeg'
+    try {
+      const name = 'ffmpeg-static' // nama lewat variabel: tidak ditelusuri TypeScript, paket bersifat opsional
+      const mod = (await import(name)) as { default?: string | null }
+      if (mod.default && (await hasFfmpeg(mod.default))) return mod.default
+    } catch {
+      /* ffmpeg-static tidak terpasang */
+    }
+    return undefined
+  })())
+}
+
 export function createFfmpegProcessor(ffmpegPath = 'ffmpeg', ffprobePath = 'ffprobe'): MediaProcessor {
   return {
     async videoInfo(path) {
@@ -151,7 +173,8 @@ export async function createDefaultProcessor(): Promise<MediaProcessor> {
   const parts: MediaProcessor[] = []
   const sharp = await loadSharp()
   if (sharp) parts.push(createSharpProcessor(sharp))
-  if (await hasFfmpeg()) parts.push(createFfmpegProcessor())
+  const ffmpeg = await resolveFfmpegPath()
+  if (ffmpeg) parts.push(createFfmpegProcessor(ffmpeg))
   return combineProcessors(...parts)
 }
 
