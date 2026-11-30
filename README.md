@@ -192,6 +192,8 @@ await sock.sendCarousel(jid, { cards: [...] })
 await sock.sendCtaUrl(jid, { body: 'Halo', buttonText: 'Buka', url: 'https://astra.id' })
 ```
 
+Catatan: konversi stiker/audio memakai ffmpeg yang dicari otomatis: `FFMPEG_PATH` → `ffmpeg` di PATH → paket opsional `ffmpeg-static` (ikut terpasang lewat `optionalDependencies`).
+
 Catatan: Doc-ID channel bawaan (`DEFAULT_CHANNEL_QUERY_IDS`) bisa kedaluwarsa; timpa lewat `channelQueryIds`.
 
 
