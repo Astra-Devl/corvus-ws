@@ -65,7 +65,13 @@ const roundTrip = (c: any) => codec.decode(codec.encode(c)) as any
   await assert.rejects(missing.info('0029VaABCdef12'), (e: any) => e.code === 'ERR_CHANNEL_NOT_FOUND')
 
   // createChannel lewat fasad: foto JPEG dipasang lewat operasi update
-  const jr = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc=size=96x64:duration=1:rate=1', '-frames:v', '1', '-f', 'mjpeg', '-']); assert.equal(jr.status, 0); const jpeg = Buffer.from(jr.stdout)
+  let jpeg: Buffer
+  try {
+    const sharp = (await import('sharp')).default
+    jpeg = await sharp({ create: { width: 96, height: 64, channels: 3, background: '#c33' } }).jpeg().toBuffer()
+  } catch {
+    jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(32, 1)])   // tanpa sharp: byte JPEG dipakai apa adanya
+  }
   const core: any = { channels, media: { readSource: async (s: any) => Buffer.from(s.buffer) }, config: { logger: { warn() {} } } }
   const extras = createSockExtras(core, (async () => ({})) as any)
   sent.length = 0
@@ -114,10 +120,13 @@ const roundTrip = (c: any) => codec.decode(codec.encode(c)) as any
 }
 
 // ------------------------------------------------------------ 4. Stiker bersuara (pasangan stiker + audio)
-{
+const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0
+if (!hasFfmpeg) console.log('4. dilewati: ffmpeg tidak terpasang')
+else {
   const dir = mkdtempSync(join(tmpdir(), 'corvus-sa-'))
   const run = (args: string[]) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args]); assert.equal(r.status, 0, String(r.stderr)) }
   run(['-f', 'lavfi', '-i', 'testsrc=duration=2:size=320x240:rate=10', '-pix_fmt', 'yuv420p', join(dir, 't.mp4')]); run(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-c:a', 'libopus', join(dir, 'a.ogg')])
+  run(['-f', 'lavfi', '-i', 'testsrc=duration=2:size=320x240:rate=10', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=2', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', join(dir, 'sound.mp4')])
   const sentMsgs: Array<{ jid: string; input: any; options: any }> = []
   const core: any = {
     media: {
@@ -131,6 +140,13 @@ const roundTrip = (c: any) => codec.decode(codec.encode(c)) as any
   assert.equal(res.animated, true); assert.equal(res.converted, true); assert.equal(sentMsgs.length, 2)
   assert.equal(sentMsgs[0]!.input.raw.stickerMessage.animated, true); assert.deepEqual(sentMsgs[0]!.input.raw.stickerMessage.meta, { packName: 'Astra', publisher: 'Devl' })
   assert.equal(sentMsgs[1]!.input.raw.audioMessage.ptt, true); assert.equal(sentMsgs[1]!.options.quoted.key.id, 'ID1')        // audio mengutip stiker
+  // satu video bersuara dipakai untuk stiker DAN audio (kasus perintah .sa)
+  sentMsgs.length = 0
+  const vid = readFileSync(join(dir, 'sound.mp4'))
+  const same = await sendStickerAudio('62812@s.whatsapp.net', { sticker: vid, audio: vid, gapMs: 0 }); assert.equal(same.animated, true); assert.equal(sentMsgs[1]!.input.raw.audioMessage.kind, 'ptt')
+  // video tanpa suara → error jelas, tidak ada yang terkirim
+  sentMsgs.length = 0
+  await assert.rejects(sendStickerAudio('62812@s.whatsapp.net', { sticker: join(dir, 't.mp4'), audio: join(dir, 't.mp4') }), /tidak memiliki suara/); assert.equal(sentMsgs.length, 0)
   // gagal cepat: tidak ada yang terkirim bila salah satu input tidak valid
   sentMsgs.length = 0
   await assert.rejects(sendStickerAudio('62812@s.whatsapp.net', { sticker: join(dir, 't.mp4'), audio: Buffer.from('bukan audio sama sekali ya') }), /audio/i)
