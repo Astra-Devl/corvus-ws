@@ -96,7 +96,7 @@ export function getMediaType(content: MessageContent): string | undefined {
 
 /** Atribut `<message>` tambahan untuk edit/hapus. */
 export function getRelayAttributes(content: MessageContent): Record<string, string> {
-  const protocol = content.protocolMessage
+  const protocol = normalizeMessageContent(content)?.protocolMessage ?? content.protocolMessage
   if (protocol?.type === PROTOCOL_TYPE.REVOKE) return { edit: '7' }
   if (protocol?.type === PROTOCOL_TYPE.MESSAGE_EDIT) return { edit: '1' }
   return {}

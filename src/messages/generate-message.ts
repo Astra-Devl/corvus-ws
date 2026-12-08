@@ -21,7 +21,7 @@ import { buildQuoteContext } from './message-quote.js'
 import { buildInteractiveMessage } from './interactive-message.js'
 import { buildListMessage } from './list-message.js'
 import { buildTemplateMessage } from './template-message.js'
-import type { MessageContent, WAMessage } from './message-utils.js'
+import { normalizeMessageContent, type MessageContent, type WAMessage } from './message-utils.js'
 
 export interface LocationInput {
   degreesLatitude: number
@@ -122,7 +122,8 @@ export function generateMessageContent(input: MessageInput, options: GenerateOpt
     extra: { ...custom, ...quote },
   })
 
-  const isControl = 'protocolMessage' in content || 'reactionMessage' in content
+  const inner = normalizeMessageContent(content) ?? content
+  const isControl = 'protocolMessage' in inner || 'reactionMessage' in inner
   return isControl ? content : attachContextInfo(content, contextInfo)
 }
 

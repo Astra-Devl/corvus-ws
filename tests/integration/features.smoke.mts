@@ -81,10 +81,15 @@ const makeHttp = (state: { calls: string[]; tokenOk?: boolean; analytics?: any; 
   const api = createGobizApi((async (jid: string, content: any, options?: any) => { sent.push({ jid, content, options }); return { key: { id: 'K' } } }) as any)
   const staticQris = '00020101021126260012ID.DANA.WWW0118936009153012345675204581253033605802ID5909TOKO TEST6007JAKARTA6105123406304ABCD'
 
-  // buat pembayaran: tanpa paket `qrcode` → fallback teks; gambar sendiri → foto + caption; image:false → teks
+  // buat pembayaran: otomatis QR gambar bila paket `qrcode` tersedia, atau fallback teks bila tidak ada
   const r1 = await api.sendCreatePaymentGobiz('628@s.whatsapp.net', { qris: staticQris, amount: 25000, orderId: 'INV-1', send: { ephemeralExpiration: 86400 }, extra: { mentionAll: true } })
-  assert.equal(r1.imageSent, false); assert.ok(r1.reason?.includes('qrcode'))
-  assert.ok(sent[0].content.text.includes('Rp 25.000') && sent[0].content.text.includes('INV-1') && sent[0].content.text.includes(r1.qris))
+  if (r1.imageSent) {
+    assert.ok(Buffer.isBuffer(sent[0].content.image))
+    assert.ok(sent[0].content.caption.includes('Rp 25.000') && sent[0].content.caption.includes('INV-1'))
+  } else {
+    assert.ok(r1.reason?.includes('qrcode'))
+    assert.ok(sent[0].content.text.includes('Rp 25.000') && sent[0].content.text.includes('INV-1') && sent[0].content.text.includes(r1.qris))
+  }
   assert.deepEqual(sent[0].options, { ephemeralExpiration: 86400 }); assert.equal(sent[0].content.mentionAll, true)
   const r2 = await api.sendCreatePaymentGobiz('628@s.whatsapp.net', { qris: staticQris, amount: 2000, image: Buffer.from('png'), caption: 'Bayar {amount} ({orderId})', orderId: 'X9' })
   assert.equal(r2.imageSent, true); assert.ok(Buffer.isBuffer(sent[1].content.image)); assert.equal(sent[1].content.caption, 'Bayar Rp 2.000 (X9)'); assert.equal(sent[1].content.text, undefined)

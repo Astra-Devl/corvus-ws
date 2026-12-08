@@ -34,19 +34,19 @@ export type ChannelOperation =
 export type ChannelQueryIds = Partial<Record<ChannelOperation, string>>
 
 /**
- * Doc-ID bawaan (nilai yang lazim dipakai klien WhatsApp Web/Baileys). TIDAK dijamin masih berlaku:
- * WhatsApp mengganti ID ini mengikuti versi klien. Bila operasi gagal dengan "query not found" atau
- * sejenisnya, ambil ID terbaru dari WhatsApp Web dan berikan lewat opsi `channelQueryIds`
- * (nilai Anda selalu menimpa bawaan).
+ * Doc-ID bawaan, mengikuti `QueryIds` di @whiskeysockets/baileys 7.0.0-rc.9 (Types/Newsletter).
+ * WhatsApp mengganti ID ini mengikuti versi klien (mis. `create`, `metadata`, `mute`, `unmute`, `delete`
+ * berubah dari nilai Baileys 6.7.x), jadi ID lama menghasilkan "Bad Request". Bila operasi gagal lagi,
+ * ambil ID terbaru dan berikan lewat `channelQueryIds` (nilai Anda selalu menimpa bawaan).
  */
 export const DEFAULT_CHANNEL_QUERY_IDS: Readonly<ChannelQueryIds> = Object.freeze({
-  create: '6996806640408138',
-  metadata: '6620195908089573',
+  create: '8823471724422422',
+  metadata: '6563316087068696',
   follow: '7871414976211147',
   unfollow: '7238632346214362',
-  mute: '25151904754424642',
-  unmute: '7337137176362961',
-  delete: '8316537688363079',
+  mute: '29766401636284406',
+  unmute: '9864994326891137',
+  delete: '30062808666639665',
   update: '24250201037901610',
 })
 

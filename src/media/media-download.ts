@@ -91,3 +91,12 @@ export function extractMedia(content: MessageContent | null | undefined): { medi
     pick('stickerMessage', 'sticker')
   )
 }
+
+/**
+ * Klip audio yang tertanam pada sound sticker (`stickerMessage.audioMessage`), bila ada.
+ * Unduh dengan `downloadMediaToBuffer(media, 'audio')`.
+ */
+export function extractStickerAudio(content: MessageContent | null | undefined): DownloadableMedia | undefined {
+  const audio = normalizeMessageContent(content)?.stickerMessage?.audioMessage
+  return audio?.mediaKey ? (audio as DownloadableMedia) : undefined
+}

@@ -172,7 +172,10 @@ const sock = makeSocket({
 ### Fitur tambahan (`sock.*`)
 
 ```js
-// Stiker animasi + audio (stiker lalu pesan suara yang mengutip stiker). GIF/MP4 dikonversi (butuh ffmpeg)
+// Sound sticker: SATU stiker animasi yang berbunyi saat diketuk (audio ≤ 10 dtk, diulang 3x). GIF/MP4 dikonversi (butuh ffmpeg)
+// Struktur pesan: hasil reverse-engineering komunitas (Nov 2026); klien lama menampilkan stiker biasa tanpa suara.
+// `variant: 'compat'` (default) | 'strict' (field 24 = 0); `verify` (default true) mengunduh balik audio untuk memastikan unggahan benar.
+// `separate: true` = cara lama (stiker + pesan suara terpisah). Audio sound sticker masuk bisa diunduh: extractStickerAudio(msg.message)
 await sock.sendStickerAudio(jid, { sticker: './kucing.mp4', audio: './meong.ogg', packName: 'Astra' })
 
 // Cek channel dari tautan: id (...@newsletter), nama, deskripsi, pengikut
@@ -194,7 +197,16 @@ await sock.sendCtaUrl(jid, { body: 'Halo', buttonText: 'Buka', url: 'https://ast
 
 Catatan: konversi stiker/audio memakai ffmpeg yang dicari otomatis: `FFMPEG_PATH` → `ffmpeg` di PATH → paket opsional `ffmpeg-static` (ikut terpasang lewat `optionalDependencies`).
 
-Catatan: Doc-ID channel bawaan (`DEFAULT_CHANNEL_QUERY_IDS`) bisa kedaluwarsa; timpa lewat `channelQueryIds`.
+Channel: Doc-ID bawaan (`DEFAULT_CHANNEL_QUERY_IDS`) mengikuti Baileys 7.0.0-rc.9. ID lama (mis. `6996806640408138`) membuat
+"Bad Request" — hapus `channelQueryIds` lama dari `makeSocket` kalau ada. `create` otomatis mencoba beberapa bentuk permintaan;
+bila semuanya ditolak, errornya menyebut operasi & ID yang dipakai (timpa lewat `channelQueryIds`).
+
+```js
+const ch = await sock.newsletterCreate('Kanal Astra', 'Deskripsi', 'ALL', './logo.jpg')   // foto opsional (Buffer/URL/path)
+// ch.id (...@newsletter), ch.url, ch.pictureUpdated, ch.pictureError
+await sock.newsletterUpdatePicture(ch.id, './baru.png')   // dikonversi ke JPEG 640×640 bila `sharp` terpasang
+await sock.newsletterRemovePicture(ch.id)
+```
 
 
 ### Opsi `makeSocket`
@@ -1230,3 +1242,19 @@ process.on('SIGINT', async () => {
 MIT © corvus-ws.
 
 corvus-ws tidak berafiliasi dengan WhatsApp LLC atau Meta. Dilarang dipakai untuk spam, penipuan, atau aktivitas melanggar hukum.
+## Sound sticker dari video dan Rich AI Response
+
+```ts
+// sound sticker dari satu video yang dibalas (butuh ffmpeg)
+const video = await sock.downloadVideoForSoundSticker(m)
+await sock.sendVideoAsSoundSticker(jid, video, { maxAudioSeconds: 10 }, { quoted: m })
+
+// satu pesan berisi teks, kode, tabel, peta, gambar, dan saran
+const rich = sock.createAIRich().setTitle('Laporan').addText('**Halo** [docs](https://example.com)').addCode('ts', 'const a = 1').addTable([['Nama', 'Skor'], ['Ana', '90']])
+await sock.sendAIRich(jid, rich, {}, { quoted: m })
+const info = sock.readRichMessage(m) // membaca rich/interaktif masuk
+```
+
+Struktur kawat kedua fitur hasil pengamatan komunitas, bukan spesifikasi resmi; tampilannya bergantung pada versi WhatsApp penerima.
+Pesan rich tampil sebagai respons yang diteruskan dari Meta AI (bisa dimatikan dengan `forwarded: false`); jangan dipakai untuk menyamar.
+Dokumentasi lengkap ada di paket docs terpisah. Tes: `npm run test:rich`.

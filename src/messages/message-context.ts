@@ -11,6 +11,7 @@ export interface ContextInfoOptions {
 
 /** Jenis pesan yang menerima `contextInfo`. */
 const CONTEXT_CAPABLE = new Set([
+  'richResponseMessage', // contextInfo ada di field 4 AIRichResponseMessage
   'extendedTextMessage',
   'imageMessage',
   'videoMessage',
@@ -59,7 +60,7 @@ export function buildContextInfo(options: ContextInfoOptions): Record<string, un
 export function attachContextInfo(content: MessageContent, contextInfo: Record<string, unknown>): MessageContent {
   if (Object.keys(contextInfo).length === 0) return content
 
-  const wrapperKey = ['viewOnceMessage', 'viewOnceMessageV2', 'ephemeralMessage', 'documentWithCaptionMessage']
+  const wrapperKey = ['viewOnceMessage', 'viewOnceMessageV2', 'ephemeralMessage', 'documentWithCaptionMessage', 'audioStickerMessage', 'lottieStickerMessage', 'botForwardedMessage']
     .find((k) => content[k]?.message)
   if (wrapperKey) {
     return { ...content, [wrapperKey]: { ...content[wrapperKey], message: attachContextInfo(content[wrapperKey].message, contextInfo) } }

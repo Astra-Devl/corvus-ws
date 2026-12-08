@@ -7,6 +7,16 @@ import type { HistorySyncNotification, MessageContextInfo, MessageKey } from './
 import type { ForwardedNewsletterMessageInfo } from './waNewsletter.js'
 import type { AppStateSyncKeyRequest, AppStateSyncKeyShare } from './waSync.js'
 
+export const ContextInfo_ForwardOrigin = {
+  UNKNOWN: 0,
+  CHAT: 1,
+  STATUS: 2,
+  CHANNELS: 3,
+  META_AI: 4,
+  UGC: 5,
+} as const
+export type ContextInfo_ForwardOrigin = (typeof ContextInfo_ForwardOrigin)[keyof typeof ContextInfo_ForwardOrigin]
+
 export const ContextInfo_ExternalAdReplyInfo_MediaType = {
   NONE: 0,
   IMAGE: 1,
@@ -168,6 +178,73 @@ export const MessageAssociation_AssociationType = {
 } as const
 export type MessageAssociation_AssociationType = (typeof MessageAssociation_AssociationType)[keyof typeof MessageAssociation_AssociationType]
 
+export const BotMetricsEntryPoint = {
+  UNDEFINED_ENTRY_POINT: 0,
+  FAVICON: 1,
+  CHATLIST: 2,
+  AISTUDIO: 11,
+  DEEPLINK: 12,
+  NOTIFICATION: 13,
+  FORWARD: 15,
+  AI_TAB: 18,
+  AI_HOME: 19,
+  AI_DEEPLINK: 21,
+  INVOKE_META_AI_1ON1: 29,
+  INVOKE_META_AI_GROUP: 30,
+  META_AI_FORWARD: 31,
+} as const
+export type BotMetricsEntryPoint = (typeof BotMetricsEntryPoint)[keyof typeof BotMetricsEntryPoint]
+
+export const AIRichResponseMessageType = {
+  AI_RICH_RESPONSE_TYPE_UNKNOWN: 0,
+  AI_RICH_RESPONSE_TYPE_STANDARD: 1,
+} as const
+export type AIRichResponseMessageType = (typeof AIRichResponseMessageType)[keyof typeof AIRichResponseMessageType]
+
+export const AIRichResponseSubMessageType = {
+  AI_RICH_RESPONSE_UNKNOWN: 0,
+  AI_RICH_RESPONSE_GRID_IMAGE: 1,
+  AI_RICH_RESPONSE_TEXT: 2,
+  AI_RICH_RESPONSE_INLINE_IMAGE: 3,
+  AI_RICH_RESPONSE_TABLE: 4,
+  AI_RICH_RESPONSE_CODE: 5,
+  AI_RICH_RESPONSE_DYNAMIC: 6,
+  AI_RICH_RESPONSE_MAP: 7,
+  AI_RICH_RESPONSE_LATEX: 8,
+  AI_RICH_RESPONSE_CONTENT_ITEMS: 9,
+} as const
+export type AIRichResponseSubMessageType = (typeof AIRichResponseSubMessageType)[keyof typeof AIRichResponseSubMessageType]
+
+export const AIRichResponseInlineImageMetadata_AIRichResponseImageAlignment = {
+  AI_RICH_RESPONSE_IMAGE_LAYOUT_LEADING_ALIGNED: 0,
+  AI_RICH_RESPONSE_IMAGE_LAYOUT_TRAILING_ALIGNED: 1,
+  AI_RICH_RESPONSE_IMAGE_LAYOUT_CENTER_ALIGNED: 2,
+} as const
+export type AIRichResponseInlineImageMetadata_AIRichResponseImageAlignment = (typeof AIRichResponseInlineImageMetadata_AIRichResponseImageAlignment)[keyof typeof AIRichResponseInlineImageMetadata_AIRichResponseImageAlignment]
+
+export const AIRichResponseCodeMetadata_AIRichResponseCodeHighlightType = {
+  AI_RICH_RESPONSE_CODE_HIGHLIGHT_DEFAULT: 0,
+  AI_RICH_RESPONSE_CODE_HIGHLIGHT_KEYWORD: 1,
+  AI_RICH_RESPONSE_CODE_HIGHLIGHT_METHOD: 2,
+  AI_RICH_RESPONSE_CODE_HIGHLIGHT_STRING: 3,
+  AI_RICH_RESPONSE_CODE_HIGHLIGHT_NUMBER: 4,
+  AI_RICH_RESPONSE_CODE_HIGHLIGHT_COMMENT: 5,
+} as const
+export type AIRichResponseCodeMetadata_AIRichResponseCodeHighlightType = (typeof AIRichResponseCodeMetadata_AIRichResponseCodeHighlightType)[keyof typeof AIRichResponseCodeMetadata_AIRichResponseCodeHighlightType]
+
+export const AIRichResponseDynamicMetadata_AIRichResponseDynamicMetadataType = {
+  AI_RICH_RESPONSE_DYNAMIC_METADATA_TYPE_UNKNOWN: 0,
+  AI_RICH_RESPONSE_DYNAMIC_METADATA_TYPE_IMAGE: 1,
+  AI_RICH_RESPONSE_DYNAMIC_METADATA_TYPE_GIF: 2,
+} as const
+export type AIRichResponseDynamicMetadata_AIRichResponseDynamicMetadataType = (typeof AIRichResponseDynamicMetadata_AIRichResponseDynamicMetadataType)[keyof typeof AIRichResponseDynamicMetadata_AIRichResponseDynamicMetadataType]
+
+export const AIRichResponseContentItemsMetadata_ContentType = {
+  DEFAULT: 0,
+  CAROUSEL: 1,
+} as const
+export type AIRichResponseContentItemsMetadata_ContentType = (typeof AIRichResponseContentItemsMetadata_ContentType)[keyof typeof AIRichResponseContentItemsMetadata_ContentType]
+
 export interface Message {
   conversation?: string | null
   senderKeyDistributionMessage?: Message_SenderKeyDistributionMessage | null
@@ -224,6 +301,10 @@ export interface Message {
   albumMessage?: AlbumMessage | null
   groupStatusMentionMessage?: FutureProofMessage | null
   groupStatusMessageV2?: FutureProofMessage | null
+  audioStickerMessage?: FutureProofMessage | null
+  richResponseMessage?: AIRichResponseMessage | null
+  botForwardedMessage?: FutureProofMessage | null
+  lottieStickerMessage?: FutureProofMessage | null
 }
 
 export interface Message_SenderKeyDistributionMessage {
@@ -265,8 +346,11 @@ export interface ContextInfo {
   entryPointConversionDelaySeconds?: number | null
   groupMentions?: Array<GroupMention> | null
   alwaysShowAdAttribution?: boolean | null
+  forwardedAiBotMessageInfo?: ForwardedAIBotMessageInfo | null
   isGroupStatus?: boolean | null
+  forwardOrigin?: number | null
   nonJidMentions?: number | null
+  botMessageSharingInfo?: BotMessageSharingInfo | null
 }
 
 export interface ContextInfo_ExternalAdReplyInfo {
@@ -411,6 +495,12 @@ export interface StickerMessage {
   contextInfo?: ContextInfo | null
   stickerSentTs?: number | bigint | null
   isAvatar?: boolean | null
+  isAiSticker?: boolean | null
+  isLottie?: boolean | null
+  accessibilityLabel?: string | null
+  premium?: number | null
+  emojis?: string | null
+  audioMessage?: AudioMessage | null
 }
 
 export interface LocationMessage {
@@ -844,6 +934,136 @@ export interface MessageAssociation {
   associationType?: number | null
   parentMessageKey?: MessageKey | null
   messageIndex?: number | null
+}
+
+export interface ForwardedAIBotMessageInfo {
+  botName?: string | null
+  botJid?: string | null
+  creatorName?: string | null
+}
+
+export interface BotMessageSharingInfo {
+  botEntryPointOrigin?: number | null
+  forwardScore?: number | null
+}
+
+export interface AIRichResponseMessage {
+  messageType?: number | null
+  submessages?: Array<AIRichResponseSubMessage> | null
+  unifiedResponse?: AIRichResponseUnifiedResponse | null
+  contextInfo?: ContextInfo | null
+}
+
+export interface AIRichResponseUnifiedResponse {
+  data?: Uint8Array | null
+}
+
+export interface AIRichResponseSubMessage {
+  messageType?: number | null
+  gridImageMetadata?: AIRichResponseGridImageMetadata | null
+  messageText?: string | null
+  imageMetadata?: AIRichResponseInlineImageMetadata | null
+  codeMetadata?: AIRichResponseCodeMetadata | null
+  tableMetadata?: AIRichResponseTableMetadata | null
+  dynamicMetadata?: AIRichResponseDynamicMetadata | null
+  latexMetadata?: AIRichResponseLatexMetadata | null
+  mapMetadata?: AIRichResponseMapMetadata | null
+  contentItemsMetadata?: AIRichResponseContentItemsMetadata | null
+}
+
+export interface AIRichResponseImageURL {
+  imagePreviewUrl?: string | null
+  imageHighResUrl?: string | null
+  sourceUrl?: string | null
+}
+
+export interface AIRichResponseGridImageMetadata {
+  gridImageUrl?: AIRichResponseImageURL | null
+  imageUrls?: Array<AIRichResponseImageURL> | null
+}
+
+export interface AIRichResponseInlineImageMetadata {
+  imageUrl?: AIRichResponseImageURL | null
+  imageText?: string | null
+  alignment?: number | null
+  tapLinkUrl?: string | null
+}
+
+export interface AIRichResponseCodeMetadata {
+  codeLanguage?: string | null
+  codeBlocks?: Array<AIRichResponseCodeMetadata_AIRichResponseCodeBlock> | null
+}
+
+export interface AIRichResponseCodeMetadata_AIRichResponseCodeBlock {
+  highlightType?: number | null
+  codeContent?: string | null
+}
+
+export interface AIRichResponseTableMetadata {
+  rows?: Array<AIRichResponseTableMetadata_AIRichResponseTableRow> | null
+  title?: string | null
+}
+
+export interface AIRichResponseTableMetadata_AIRichResponseTableRow {
+  items?: Array<string> | null
+  isHeading?: boolean | null
+}
+
+export interface AIRichResponseDynamicMetadata {
+  type?: number | null
+  version?: number | bigint | null
+  url?: string | null
+  loopCount?: number | null
+}
+
+export interface AIRichResponseLatexMetadata {
+  text?: string | null
+  expressions?: Array<AIRichResponseLatexMetadata_AIRichResponseLatexExpression> | null
+}
+
+export interface AIRichResponseLatexMetadata_AIRichResponseLatexExpression {
+  latexExpression?: string | null
+  url?: string | null
+  width?: number | null
+  height?: number | null
+  fontHeight?: number | null
+  imageTopPadding?: number | null
+  imageLeadingPadding?: number | null
+  imageBottomPadding?: number | null
+  imageTrailingPadding?: number | null
+}
+
+export interface AIRichResponseMapMetadata {
+  centerLatitude?: number | null
+  centerLongitude?: number | null
+  latitudeDelta?: number | null
+  longitudeDelta?: number | null
+  annotations?: Array<AIRichResponseMapMetadata_AIRichResponseMapAnnotation> | null
+  showInfoList?: boolean | null
+}
+
+export interface AIRichResponseMapMetadata_AIRichResponseMapAnnotation {
+  annotationNumber?: number | null
+  latitude?: number | null
+  longitude?: number | null
+  title?: string | null
+  body?: string | null
+}
+
+export interface AIRichResponseContentItemsMetadata {
+  itemsMetadata?: Array<AIRichResponseContentItemsMetadata_AIRichResponseContentItemMetadata> | null
+  contentType?: number | null
+}
+
+export interface AIRichResponseContentItemsMetadata_AIRichResponseContentItemMetadata {
+  reelItem?: AIRichResponseContentItemsMetadata_AIRichResponseReelItem | null
+}
+
+export interface AIRichResponseContentItemsMetadata_AIRichResponseReelItem {
+  title?: string | null
+  profileIconUrl?: string | null
+  thumbnailUrl?: string | null
+  videoUrl?: string | null
 }
 
 export const waMessageDescriptor: FileDescriptor = {
@@ -1299,6 +1519,38 @@ export const waMessageDescriptor: FileDescriptor = {
           "label": "optional",
           "packed": false,
           "typeName": "corvus.FutureProofMessage"
+        },
+        {
+          "name": "audioStickerMessage",
+          "number": 134,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.FutureProofMessage"
+        },
+        {
+          "name": "richResponseMessage",
+          "number": 97,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseMessage"
+        },
+        {
+          "name": "botForwardedMessage",
+          "number": 104,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.FutureProofMessage"
+        },
+        {
+          "name": "lottieStickerMessage",
+          "number": 74,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.FutureProofMessage"
         }
       ],
       "oneofs": []
@@ -1539,6 +1791,14 @@ export const waMessageDescriptor: FileDescriptor = {
           "packed": false
         },
         {
+          "name": "forwardedAiBotMessageInfo",
+          "number": 56,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.ForwardedAIBotMessageInfo"
+        },
+        {
           "name": "isGroupStatus",
           "number": 66,
           "type": "bool",
@@ -1546,11 +1806,27 @@ export const waMessageDescriptor: FileDescriptor = {
           "packed": false
         },
         {
+          "name": "forwardOrigin",
+          "number": 67,
+          "type": "enum",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.ContextInfo.ForwardOrigin"
+        },
+        {
           "name": "nonJidMentions",
           "number": 70,
           "type": "uint32",
           "label": "optional",
           "packed": false
+        },
+        {
+          "name": "botMessageSharingInfo",
+          "number": 72,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.BotMessageSharingInfo"
         }
       ],
       "oneofs": []
@@ -2471,6 +2747,49 @@ export const waMessageDescriptor: FileDescriptor = {
           "type": "bool",
           "label": "optional",
           "packed": false
+        },
+        {
+          "name": "isAiSticker",
+          "number": 20,
+          "type": "bool",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "isLottie",
+          "number": 21,
+          "type": "bool",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "accessibilityLabel",
+          "number": 22,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "premium",
+          "number": 24,
+          "type": "uint32",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "emojis",
+          "number": 25,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "audioMessage",
+          "number": 26,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AudioMessage"
         }
       ],
       "oneofs": []
@@ -4808,9 +5127,678 @@ export const waMessageDescriptor: FileDescriptor = {
         }
       ],
       "oneofs": []
+    },
+    {
+      "fullName": "corvus.ForwardedAIBotMessageInfo",
+      "name": "ForwardedAIBotMessageInfo",
+      "fields": [
+        {
+          "name": "botName",
+          "number": 1,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "botJid",
+          "number": 2,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "creatorName",
+          "number": 3,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.BotMessageSharingInfo",
+      "name": "BotMessageSharingInfo",
+      "fields": [
+        {
+          "name": "botEntryPointOrigin",
+          "number": 1,
+          "type": "enum",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.BotMetricsEntryPoint"
+        },
+        {
+          "name": "forwardScore",
+          "number": 2,
+          "type": "uint32",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseMessage",
+      "name": "AIRichResponseMessage",
+      "fields": [
+        {
+          "name": "messageType",
+          "number": 1,
+          "type": "enum",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseMessageType"
+        },
+        {
+          "name": "submessages",
+          "number": 2,
+          "type": "message",
+          "label": "repeated",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseSubMessage"
+        },
+        {
+          "name": "unifiedResponse",
+          "number": 3,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseUnifiedResponse"
+        },
+        {
+          "name": "contextInfo",
+          "number": 4,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.ContextInfo"
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseUnifiedResponse",
+      "name": "AIRichResponseUnifiedResponse",
+      "fields": [
+        {
+          "name": "data",
+          "number": 1,
+          "type": "bytes",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseSubMessage",
+      "name": "AIRichResponseSubMessage",
+      "fields": [
+        {
+          "name": "messageType",
+          "number": 1,
+          "type": "enum",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseSubMessageType"
+        },
+        {
+          "name": "gridImageMetadata",
+          "number": 2,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseGridImageMetadata"
+        },
+        {
+          "name": "messageText",
+          "number": 3,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "imageMetadata",
+          "number": 4,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseInlineImageMetadata"
+        },
+        {
+          "name": "codeMetadata",
+          "number": 5,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseCodeMetadata"
+        },
+        {
+          "name": "tableMetadata",
+          "number": 6,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseTableMetadata"
+        },
+        {
+          "name": "dynamicMetadata",
+          "number": 7,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseDynamicMetadata"
+        },
+        {
+          "name": "latexMetadata",
+          "number": 8,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseLatexMetadata"
+        },
+        {
+          "name": "mapMetadata",
+          "number": 9,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseMapMetadata"
+        },
+        {
+          "name": "contentItemsMetadata",
+          "number": 10,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseContentItemsMetadata"
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseImageURL",
+      "name": "AIRichResponseImageURL",
+      "fields": [
+        {
+          "name": "imagePreviewUrl",
+          "number": 1,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "imageHighResUrl",
+          "number": 2,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "sourceUrl",
+          "number": 3,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseGridImageMetadata",
+      "name": "AIRichResponseGridImageMetadata",
+      "fields": [
+        {
+          "name": "gridImageUrl",
+          "number": 1,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseImageURL"
+        },
+        {
+          "name": "imageUrls",
+          "number": 2,
+          "type": "message",
+          "label": "repeated",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseImageURL"
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseInlineImageMetadata",
+      "name": "AIRichResponseInlineImageMetadata",
+      "fields": [
+        {
+          "name": "imageUrl",
+          "number": 1,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseImageURL"
+        },
+        {
+          "name": "imageText",
+          "number": 2,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "alignment",
+          "number": 3,
+          "type": "enum",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseInlineImageMetadata.AIRichResponseImageAlignment"
+        },
+        {
+          "name": "tapLinkUrl",
+          "number": 4,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseCodeMetadata",
+      "name": "AIRichResponseCodeMetadata",
+      "fields": [
+        {
+          "name": "codeLanguage",
+          "number": 1,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "codeBlocks",
+          "number": 2,
+          "type": "message",
+          "label": "repeated",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseCodeMetadata.AIRichResponseCodeBlock"
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseCodeMetadata.AIRichResponseCodeBlock",
+      "name": "AIRichResponseCodeBlock",
+      "fields": [
+        {
+          "name": "highlightType",
+          "number": 1,
+          "type": "enum",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseCodeMetadata.AIRichResponseCodeHighlightType"
+        },
+        {
+          "name": "codeContent",
+          "number": 2,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseTableMetadata",
+      "name": "AIRichResponseTableMetadata",
+      "fields": [
+        {
+          "name": "rows",
+          "number": 1,
+          "type": "message",
+          "label": "repeated",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseTableMetadata.AIRichResponseTableRow"
+        },
+        {
+          "name": "title",
+          "number": 2,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseTableMetadata.AIRichResponseTableRow",
+      "name": "AIRichResponseTableRow",
+      "fields": [
+        {
+          "name": "items",
+          "number": 1,
+          "type": "string",
+          "label": "repeated",
+          "packed": false
+        },
+        {
+          "name": "isHeading",
+          "number": 2,
+          "type": "bool",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseDynamicMetadata",
+      "name": "AIRichResponseDynamicMetadata",
+      "fields": [
+        {
+          "name": "type",
+          "number": 1,
+          "type": "enum",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseDynamicMetadata.AIRichResponseDynamicMetadataType"
+        },
+        {
+          "name": "version",
+          "number": 2,
+          "type": "uint64",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "url",
+          "number": 3,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "loopCount",
+          "number": 4,
+          "type": "uint32",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseLatexMetadata",
+      "name": "AIRichResponseLatexMetadata",
+      "fields": [
+        {
+          "name": "text",
+          "number": 1,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "expressions",
+          "number": 2,
+          "type": "message",
+          "label": "repeated",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseLatexMetadata.AIRichResponseLatexExpression"
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseLatexMetadata.AIRichResponseLatexExpression",
+      "name": "AIRichResponseLatexExpression",
+      "fields": [
+        {
+          "name": "latexExpression",
+          "number": 1,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "url",
+          "number": 2,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "width",
+          "number": 3,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "height",
+          "number": 4,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "fontHeight",
+          "number": 5,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "imageTopPadding",
+          "number": 6,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "imageLeadingPadding",
+          "number": 7,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "imageBottomPadding",
+          "number": 8,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "imageTrailingPadding",
+          "number": 9,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseMapMetadata",
+      "name": "AIRichResponseMapMetadata",
+      "fields": [
+        {
+          "name": "centerLatitude",
+          "number": 1,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "centerLongitude",
+          "number": 2,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "latitudeDelta",
+          "number": 3,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "longitudeDelta",
+          "number": 4,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "annotations",
+          "number": 5,
+          "type": "message",
+          "label": "repeated",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseMapMetadata.AIRichResponseMapAnnotation"
+        },
+        {
+          "name": "showInfoList",
+          "number": 6,
+          "type": "bool",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseMapMetadata.AIRichResponseMapAnnotation",
+      "name": "AIRichResponseMapAnnotation",
+      "fields": [
+        {
+          "name": "annotationNumber",
+          "number": 1,
+          "type": "uint32",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "latitude",
+          "number": 2,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "longitude",
+          "number": 3,
+          "type": "double",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "title",
+          "number": 4,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "body",
+          "number": 5,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseContentItemsMetadata",
+      "name": "AIRichResponseContentItemsMetadata",
+      "fields": [
+        {
+          "name": "itemsMetadata",
+          "number": 1,
+          "type": "message",
+          "label": "repeated",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseContentItemsMetadata.AIRichResponseContentItemMetadata"
+        },
+        {
+          "name": "contentType",
+          "number": 2,
+          "type": "enum",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseContentItemsMetadata.ContentType"
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseContentItemsMetadata.AIRichResponseContentItemMetadata",
+      "name": "AIRichResponseContentItemMetadata",
+      "fields": [
+        {
+          "name": "reelItem",
+          "number": 1,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.AIRichResponseContentItemsMetadata.AIRichResponseReelItem"
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.AIRichResponseContentItemsMetadata.AIRichResponseReelItem",
+      "name": "AIRichResponseReelItem",
+      "fields": [
+        {
+          "name": "title",
+          "number": 1,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "profileIconUrl",
+          "number": 2,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "thumbnailUrl",
+          "number": 3,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "videoUrl",
+          "number": 4,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        }
+      ],
+      "oneofs": []
     }
   ],
   "enums": [
+    {
+      "fullName": "corvus.ContextInfo.ForwardOrigin",
+      "name": "ForwardOrigin",
+      "values": {
+        "UNKNOWN": 0,
+        "CHAT": 1,
+        "STATUS": 2,
+        "CHANNELS": 3,
+        "META_AI": 4,
+        "UGC": 5
+      }
+    },
     {
       "fullName": "corvus.ContextInfo.ExternalAdReplyInfo.MediaType",
       "name": "MediaType",
@@ -5012,6 +6000,87 @@ export const waMessageDescriptor: FileDescriptor = {
         "BOT_PLUGIN": 2,
         "EVENT_COVER_IMAGE": 3,
         "STATUS_POLL": 4
+      }
+    },
+    {
+      "fullName": "corvus.BotMetricsEntryPoint",
+      "name": "BotMetricsEntryPoint",
+      "values": {
+        "UNDEFINED_ENTRY_POINT": 0,
+        "FAVICON": 1,
+        "CHATLIST": 2,
+        "AISTUDIO": 11,
+        "DEEPLINK": 12,
+        "NOTIFICATION": 13,
+        "FORWARD": 15,
+        "AI_TAB": 18,
+        "AI_HOME": 19,
+        "AI_DEEPLINK": 21,
+        "INVOKE_META_AI_1ON1": 29,
+        "INVOKE_META_AI_GROUP": 30,
+        "META_AI_FORWARD": 31
+      }
+    },
+    {
+      "fullName": "corvus.AIRichResponseMessageType",
+      "name": "AIRichResponseMessageType",
+      "values": {
+        "AI_RICH_RESPONSE_TYPE_UNKNOWN": 0,
+        "AI_RICH_RESPONSE_TYPE_STANDARD": 1
+      }
+    },
+    {
+      "fullName": "corvus.AIRichResponseSubMessageType",
+      "name": "AIRichResponseSubMessageType",
+      "values": {
+        "AI_RICH_RESPONSE_UNKNOWN": 0,
+        "AI_RICH_RESPONSE_GRID_IMAGE": 1,
+        "AI_RICH_RESPONSE_TEXT": 2,
+        "AI_RICH_RESPONSE_INLINE_IMAGE": 3,
+        "AI_RICH_RESPONSE_TABLE": 4,
+        "AI_RICH_RESPONSE_CODE": 5,
+        "AI_RICH_RESPONSE_DYNAMIC": 6,
+        "AI_RICH_RESPONSE_MAP": 7,
+        "AI_RICH_RESPONSE_LATEX": 8,
+        "AI_RICH_RESPONSE_CONTENT_ITEMS": 9
+      }
+    },
+    {
+      "fullName": "corvus.AIRichResponseInlineImageMetadata.AIRichResponseImageAlignment",
+      "name": "AIRichResponseImageAlignment",
+      "values": {
+        "AI_RICH_RESPONSE_IMAGE_LAYOUT_LEADING_ALIGNED": 0,
+        "AI_RICH_RESPONSE_IMAGE_LAYOUT_TRAILING_ALIGNED": 1,
+        "AI_RICH_RESPONSE_IMAGE_LAYOUT_CENTER_ALIGNED": 2
+      }
+    },
+    {
+      "fullName": "corvus.AIRichResponseCodeMetadata.AIRichResponseCodeHighlightType",
+      "name": "AIRichResponseCodeHighlightType",
+      "values": {
+        "AI_RICH_RESPONSE_CODE_HIGHLIGHT_DEFAULT": 0,
+        "AI_RICH_RESPONSE_CODE_HIGHLIGHT_KEYWORD": 1,
+        "AI_RICH_RESPONSE_CODE_HIGHLIGHT_METHOD": 2,
+        "AI_RICH_RESPONSE_CODE_HIGHLIGHT_STRING": 3,
+        "AI_RICH_RESPONSE_CODE_HIGHLIGHT_NUMBER": 4,
+        "AI_RICH_RESPONSE_CODE_HIGHLIGHT_COMMENT": 5
+      }
+    },
+    {
+      "fullName": "corvus.AIRichResponseDynamicMetadata.AIRichResponseDynamicMetadataType",
+      "name": "AIRichResponseDynamicMetadataType",
+      "values": {
+        "AI_RICH_RESPONSE_DYNAMIC_METADATA_TYPE_UNKNOWN": 0,
+        "AI_RICH_RESPONSE_DYNAMIC_METADATA_TYPE_IMAGE": 1,
+        "AI_RICH_RESPONSE_DYNAMIC_METADATA_TYPE_GIF": 2
+      }
+    },
+    {
+      "fullName": "corvus.AIRichResponseContentItemsMetadata.ContentType",
+      "name": "ContentType",
+      "values": {
+        "DEFAULT": 0,
+        "CAROUSEL": 1
       }
     }
   ]

@@ -24,7 +24,49 @@ message MessageContextInfo {
   optional bytes messageSecret = 3;
   optional bytes paddingBytes = 4;
   optional uint32 messageAddOnDurationInSecs = 5;
+  optional BotMetadata botMetadata = 7;
   optional MessageAssociation messageAssociation = 10;
+}
+
+// Metadata respons bot/AI (subset dari skema WhatsApp). Field lain di kawat diabaikan saat decode.
+message BotMetadata {
+  optional string personaId = 2;
+  optional string invokerJid = 5;
+  optional string timezone = 8;
+  optional string messageDisclaimerText = 11;
+  optional bytes aiConversationContext = 20;
+  optional string conversationStarterPromptId = 25;
+  optional string botResponseId = 26;
+  optional BotSignatureVerificationMetadata verificationMetadata = 27;
+  optional SessionTransparencyMetadata sessionTransparencyMetadata = 33;
+}
+
+message BotSignatureVerificationMetadata {
+  repeated BotSignatureVerificationUseCaseProof proofs = 1;
+}
+
+message BotSignatureVerificationUseCaseProof {
+  optional int32 version = 1;
+  optional BotSignatureUseCase useCase = 2;
+  optional bytes signature = 3;
+  repeated bytes certificateChain = 4;
+
+  enum BotSignatureUseCase {
+    UNSPECIFIED = 0;
+    WA_BOT_MSG = 1;
+    WA_TEE_BOT_MSG = 2;
+  }
+}
+
+message SessionTransparencyMetadata {
+  optional string disclaimerText = 1;
+  optional string hcaId = 2;
+  optional SessionTransparencyType sessionTransparencyType = 3;
+
+  enum SessionTransparencyType {
+    UNKNOWN_TYPE = 0;
+    NY_AI_SAFETY_DISCLAIMER = 1;
+  }
 }
 
 message HistorySyncNotification {

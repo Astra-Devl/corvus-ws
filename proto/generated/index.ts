@@ -76,6 +76,10 @@ export const PROTO_NAMES = {
   MessageKey: "corvus.MessageKey",
   DeviceListMetadata: "corvus.DeviceListMetadata",
   MessageContextInfo: "corvus.MessageContextInfo",
+  BotMetadata: "corvus.BotMetadata",
+  BotSignatureVerificationMetadata: "corvus.BotSignatureVerificationMetadata",
+  BotSignatureVerificationUseCaseProof: "corvus.BotSignatureVerificationUseCaseProof",
+  SessionTransparencyMetadata: "corvus.SessionTransparencyMetadata",
   HistorySyncNotification: "corvus.HistorySyncNotification",
   Pushname: "corvus.Pushname",
   GroupParticipant: "corvus.GroupParticipant",
@@ -170,6 +174,26 @@ export const PROTO_NAMES = {
   ProductMessage_ProductSnapshot: "corvus.ProductMessage.ProductSnapshot",
   InvoiceMessage: "corvus.InvoiceMessage",
   MessageAssociation: "corvus.MessageAssociation",
+  ForwardedAIBotMessageInfo: "corvus.ForwardedAIBotMessageInfo",
+  BotMessageSharingInfo: "corvus.BotMessageSharingInfo",
+  AIRichResponseMessage: "corvus.AIRichResponseMessage",
+  AIRichResponseUnifiedResponse: "corvus.AIRichResponseUnifiedResponse",
+  AIRichResponseSubMessage: "corvus.AIRichResponseSubMessage",
+  AIRichResponseImageURL: "corvus.AIRichResponseImageURL",
+  AIRichResponseGridImageMetadata: "corvus.AIRichResponseGridImageMetadata",
+  AIRichResponseInlineImageMetadata: "corvus.AIRichResponseInlineImageMetadata",
+  AIRichResponseCodeMetadata: "corvus.AIRichResponseCodeMetadata",
+  AIRichResponseCodeMetadata_AIRichResponseCodeBlock: "corvus.AIRichResponseCodeMetadata.AIRichResponseCodeBlock",
+  AIRichResponseTableMetadata: "corvus.AIRichResponseTableMetadata",
+  AIRichResponseTableMetadata_AIRichResponseTableRow: "corvus.AIRichResponseTableMetadata.AIRichResponseTableRow",
+  AIRichResponseDynamicMetadata: "corvus.AIRichResponseDynamicMetadata",
+  AIRichResponseLatexMetadata: "corvus.AIRichResponseLatexMetadata",
+  AIRichResponseLatexMetadata_AIRichResponseLatexExpression: "corvus.AIRichResponseLatexMetadata.AIRichResponseLatexExpression",
+  AIRichResponseMapMetadata: "corvus.AIRichResponseMapMetadata",
+  AIRichResponseMapMetadata_AIRichResponseMapAnnotation: "corvus.AIRichResponseMapMetadata.AIRichResponseMapAnnotation",
+  AIRichResponseContentItemsMetadata: "corvus.AIRichResponseContentItemsMetadata",
+  AIRichResponseContentItemsMetadata_AIRichResponseContentItemMetadata: "corvus.AIRichResponseContentItemsMetadata.AIRichResponseContentItemMetadata",
+  AIRichResponseContentItemsMetadata_AIRichResponseReelItem: "corvus.AIRichResponseContentItemsMetadata.AIRichResponseReelItem",
   WebMessageInfo: "corvus.WebMessageInfo",
   UserReceipt: "corvus.UserReceipt",
   Reaction: "corvus.Reaction",
@@ -214,6 +238,10 @@ export interface ProtoTypes {
   MessageKey: waCommon.MessageKey
   DeviceListMetadata: waCommon.DeviceListMetadata
   MessageContextInfo: waCommon.MessageContextInfo
+  BotMetadata: waCommon.BotMetadata
+  BotSignatureVerificationMetadata: waCommon.BotSignatureVerificationMetadata
+  BotSignatureVerificationUseCaseProof: waCommon.BotSignatureVerificationUseCaseProof
+  SessionTransparencyMetadata: waCommon.SessionTransparencyMetadata
   HistorySyncNotification: waCommon.HistorySyncNotification
   Pushname: waCommon.Pushname
   GroupParticipant: waGroup.GroupParticipant
@@ -308,6 +336,26 @@ export interface ProtoTypes {
   ProductMessage_ProductSnapshot: waMessage.ProductMessage_ProductSnapshot
   InvoiceMessage: waMessage.InvoiceMessage
   MessageAssociation: waMessage.MessageAssociation
+  ForwardedAIBotMessageInfo: waMessage.ForwardedAIBotMessageInfo
+  BotMessageSharingInfo: waMessage.BotMessageSharingInfo
+  AIRichResponseMessage: waMessage.AIRichResponseMessage
+  AIRichResponseUnifiedResponse: waMessage.AIRichResponseUnifiedResponse
+  AIRichResponseSubMessage: waMessage.AIRichResponseSubMessage
+  AIRichResponseImageURL: waMessage.AIRichResponseImageURL
+  AIRichResponseGridImageMetadata: waMessage.AIRichResponseGridImageMetadata
+  AIRichResponseInlineImageMetadata: waMessage.AIRichResponseInlineImageMetadata
+  AIRichResponseCodeMetadata: waMessage.AIRichResponseCodeMetadata
+  AIRichResponseCodeMetadata_AIRichResponseCodeBlock: waMessage.AIRichResponseCodeMetadata_AIRichResponseCodeBlock
+  AIRichResponseTableMetadata: waMessage.AIRichResponseTableMetadata
+  AIRichResponseTableMetadata_AIRichResponseTableRow: waMessage.AIRichResponseTableMetadata_AIRichResponseTableRow
+  AIRichResponseDynamicMetadata: waMessage.AIRichResponseDynamicMetadata
+  AIRichResponseLatexMetadata: waMessage.AIRichResponseLatexMetadata
+  AIRichResponseLatexMetadata_AIRichResponseLatexExpression: waMessage.AIRichResponseLatexMetadata_AIRichResponseLatexExpression
+  AIRichResponseMapMetadata: waMessage.AIRichResponseMapMetadata
+  AIRichResponseMapMetadata_AIRichResponseMapAnnotation: waMessage.AIRichResponseMapMetadata_AIRichResponseMapAnnotation
+  AIRichResponseContentItemsMetadata: waMessage.AIRichResponseContentItemsMetadata
+  AIRichResponseContentItemsMetadata_AIRichResponseContentItemMetadata: waMessage.AIRichResponseContentItemsMetadata_AIRichResponseContentItemMetadata
+  AIRichResponseContentItemsMetadata_AIRichResponseReelItem: waMessage.AIRichResponseContentItemsMetadata_AIRichResponseReelItem
   WebMessageInfo: waWeb.WebMessageInfo
   UserReceipt: waWeb.UserReceipt
   Reaction: waWeb.Reaction

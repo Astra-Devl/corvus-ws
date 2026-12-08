@@ -6,7 +6,7 @@ import { generateWAMessage, type GenerateOptions, type MessageInput } from './ge
 import type { MessageKey } from './message-key.js'
 import { buildReadReceipts } from './message-receipt.js'
 import { getButtonNodes, relayMessage, type RelayDeps, type RelayResult } from './relay-message.js'
-import type { WAMessage } from './message-utils.js'
+import { normalizeMessageContent, type WAMessage } from './message-utils.js'
 
 export interface MessageSenderOptions {
   deps: RelayDeps
@@ -105,7 +105,7 @@ export class MessageSender {
       this.#ev!.emit('messages.reaction', [
         { key: content.reactionMessage.key, reaction: { key: message.key, text: content.reactionMessage.text } },
       ])
-    } else if (!content.protocolMessage) {
+    } else if (!(normalizeMessageContent(content)?.protocolMessage ?? content.protocolMessage)) {
       this.#ev!.emit('messages.upsert', { messages: [message], type: 'append' })
     }
   }

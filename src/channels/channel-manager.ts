@@ -91,14 +91,54 @@ export class ChannelManager {
     if (!queryId) {
       throw new ChannelError(`Channel operation "${operation}" needs a query id (queryIds.${operation})`, { code: 'ERR_NOT_CONFIGURED' })
     }
-    return parseMexResult(await this.#opts.query(buildMexQuery(queryId, variables, this.#opts.generateTag())))
+    try {
+      return parseMexResult(await this.#opts.query(buildMexQuery(queryId, variables, this.#opts.generateTag())))
+    } catch (cause) {
+      if (cause instanceof ChannelError && cause.data && (cause.data as { operation?: string }).operation) throw cause
+      const message = cause instanceof Error ? cause.message : String(cause)
+      throw new ChannelError(`Channel "${operation}" gagal: ${message}`, {
+        cause,
+        code: (cause as { code?: string })?.code ?? 'ERR_CHANNEL',
+        statusCode: (cause as { statusCode?: number })?.statusCode ?? 400,
+        data: { operation, queryId, userOverride: Boolean(this.#opts.queryIds?.[operation]) },
+      })
+    }
+  }
+
+  /** Kegagalan koneksi tidak boleh memicu percobaan bentuk permintaan lain. */
+  static #isConnectionFailure(error: unknown): boolean {
+    return /closed|timed?\s?out|timeout|not connected|ECONN|ENOTFOUND/i.test(error instanceof Error ? error.message : String(error))
+  }
+
+  /** Coba beberapa bentuk `variables` berurutan; berhenti pada yang pertama diterima server. */
+  async #mexFirst(operation: ChannelOperation, shapes: Array<Record<string, unknown>>): Promise<MexResult> {
+    const failures: string[] = []
+    for (const variables of shapes) {
+      try {
+        return await this.#mex(operation, variables)
+      } catch (error) {
+        if (ChannelManager.#isConnectionFailure(error)) throw error
+        failures.push(error instanceof Error ? error.message : String(error))
+      }
+    }
+    const last = failures.at(-1) ?? 'tidak diketahui'
+    throw new ChannelError(`Channel "${operation}" ditolak server pada ${shapes.length} bentuk permintaan. Terakhir: ${last}. Kemungkinan Doc-ID kedaluwarsa: isi \`channelQueryIds.${operation}\` dengan ID terbaru.`, {
+      code: 'ERR_CHANNEL',
+      statusCode: 400,
+      data: { operation, attempts: failures },
+    })
   }
 
   async create(name: string, description?: string, reactionCodes: ReactionCodes = 'ALL'): Promise<ChannelMetadata | undefined> {
     if (!name.trim()) throw new ChannelError('Channel name must not be empty')
-    const res = await this.#mex('create', {
-      newsletter_input: { name: name.trim(), description: description ?? null, picture: null, settings: { reaction_codes: { value: reactionCodes } } },
-    })
+    const base = { name: name.trim(), description: description ?? null }
+    // Bentuk `variables` berbeda antar-versi klien WhatsApp Web: coba yang terbaru dulu, lalu yang lama.
+    const res = await this.#mexFirst('create', [
+      { input: base },
+      { input: { ...base, picture: null, settings: null } },
+      { newsletter_input: { ...base, picture: null, settings: null } },
+      { newsletter_input: { ...base, picture: null, settings: { reaction_codes: { value: reactionCodes } } } },
+    ])
     return extractChannelMetadata(Object.values(res.data ?? {})[0] as Record<string, unknown> | undefined)
   }
 
@@ -139,7 +179,17 @@ export class ChannelManager {
   async updatePicture(jid: string, image: Uint8Array): Promise<void> {
     assertChannelJid(jid)
     if (!image?.length) throw new ChannelError('Gambar saluran kosong', { code: 'ERR_VALIDATION' })
-    await this.#mex('update', { newsletter_id: jid, updates: { picture: Buffer.from(image).toString('base64'), settings: null } })
+    const picture = Buffer.from(image).toString('base64')
+    await this.#mexFirst('update', [
+      { newsletter_id: jid, updates: { picture, settings: null } },
+      { newsletter_id: jid, updates: { picture } },
+    ])
+  }
+
+  /** Hapus foto saluran. */
+  async removePicture(jid: string): Promise<void> {
+    assertChannelJid(jid)
+    await this.#mexFirst('update', [{ newsletter_id: jid, updates: { picture: '', settings: null } }])
   }
 
   async follow(jid: string): Promise<void> {

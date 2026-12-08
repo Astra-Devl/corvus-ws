@@ -63,6 +63,13 @@ message Message {
   optional AlbumMessage albumMessage = 83;
   optional FutureProofMessage groupStatusMentionMessage = 92;
   optional FutureProofMessage groupStatusMessageV2 = 103;
+  // Sound sticker (stiker bersuara): 134 > 1 (Message) > stickerMessage (+ audioMessage di field 26).
+  // Struktur hasil reverse-engineering komunitas dari pesan asli WhatsApp (Nov 2026); bukan skema resmi.
+  optional FutureProofMessage audioStickerMessage = 134;
+  // Respons AI kaya (teks/kode/tabel/peta/gambar). Biasanya dibungkus `botForwardedMessage` (104).
+  optional AIRichResponseMessage richResponseMessage = 97;
+  optional FutureProofMessage botForwardedMessage = 104;
+  optional FutureProofMessage lottieStickerMessage = 74;
 
   message SenderKeyDistributionMessage {
     optional string groupId = 1;
@@ -104,8 +111,20 @@ message ContextInfo {
   optional uint32 entryPointConversionDelaySeconds = 31;
   repeated GroupMention groupMentions = 40;
   optional bool alwaysShowAdAttribution = 48;
+  optional ForwardedAIBotMessageInfo forwardedAiBotMessageInfo = 56;
   optional bool isGroupStatus = 66;
+  optional ForwardOrigin forwardOrigin = 67;
   optional uint32 nonJidMentions = 70;
+  optional BotMessageSharingInfo botMessageSharingInfo = 72;
+
+  enum ForwardOrigin {
+    UNKNOWN = 0;
+    CHAT = 1;
+    STATUS = 2;
+    CHANNELS = 3;
+    META_AI = 4;
+    UGC = 5;
+  }
 
   message ExternalAdReplyInfo {
     optional string title = 1;
@@ -278,6 +297,14 @@ message StickerMessage {
   optional ContextInfo contextInfo = 17;
   optional int64 stickerSentTs = 18;
   optional bool isAvatar = 19;
+  optional bool isAiSticker = 20;
+  optional bool isLottie = 21;
+  optional string accessibilityLabel = 22;
+  // Field 24 selalu 0 pada sound sticker asli (nama resmi tidak diketahui).
+  optional uint32 premium = 24;
+  optional string emojis = 25;
+  // Klip audio (OGG/Opus) yang diputar saat stiker diketuk.
+  optional AudioMessage audioMessage = 26;
 }
 
 message LocationMessage {
@@ -836,5 +863,197 @@ message MessageAssociation {
     BOT_PLUGIN = 2;
     EVENT_COVER_IMAGE = 3;
     STATUS_POLL = 4;
+  }
+}
+
+// ---- Rich AI response (bentuk kawat mengikuti pesan asli; bukan skema resmi) -------------------------
+
+message ForwardedAIBotMessageInfo {
+  optional string botName = 1;
+  optional string botJid = 2;
+  optional string creatorName = 3;
+}
+
+message BotMessageSharingInfo {
+  optional BotMetricsEntryPoint botEntryPointOrigin = 1;
+  optional uint32 forwardScore = 2;
+}
+
+enum BotMetricsEntryPoint {
+  UNDEFINED_ENTRY_POINT = 0;
+  FAVICON = 1;
+  CHATLIST = 2;
+  AISTUDIO = 11;
+  DEEPLINK = 12;
+  NOTIFICATION = 13;
+  FORWARD = 15;
+  AI_TAB = 18;
+  AI_HOME = 19;
+  AI_DEEPLINK = 21;
+  INVOKE_META_AI_1ON1 = 29;
+  INVOKE_META_AI_GROUP = 30;
+  META_AI_FORWARD = 31;
+}
+
+message AIRichResponseMessage {
+  optional AIRichResponseMessageType messageType = 1;
+  repeated AIRichResponseSubMessage submessages = 2;
+  optional AIRichResponseUnifiedResponse unifiedResponse = 3;
+  optional ContextInfo contextInfo = 4;
+}
+
+enum AIRichResponseMessageType {
+  AI_RICH_RESPONSE_TYPE_UNKNOWN = 0;
+  AI_RICH_RESPONSE_TYPE_STANDARD = 1;
+}
+
+message AIRichResponseUnifiedResponse {
+  optional bytes data = 1;
+}
+
+message AIRichResponseSubMessage {
+  optional AIRichResponseSubMessageType messageType = 1;
+  optional AIRichResponseGridImageMetadata gridImageMetadata = 2;
+  optional string messageText = 3;
+  optional AIRichResponseInlineImageMetadata imageMetadata = 4;
+  optional AIRichResponseCodeMetadata codeMetadata = 5;
+  optional AIRichResponseTableMetadata tableMetadata = 6;
+  optional AIRichResponseDynamicMetadata dynamicMetadata = 7;
+  optional AIRichResponseLatexMetadata latexMetadata = 8;
+  optional AIRichResponseMapMetadata mapMetadata = 9;
+  optional AIRichResponseContentItemsMetadata contentItemsMetadata = 10;
+}
+
+enum AIRichResponseSubMessageType {
+  AI_RICH_RESPONSE_UNKNOWN = 0;
+  AI_RICH_RESPONSE_GRID_IMAGE = 1;
+  AI_RICH_RESPONSE_TEXT = 2;
+  AI_RICH_RESPONSE_INLINE_IMAGE = 3;
+  AI_RICH_RESPONSE_TABLE = 4;
+  AI_RICH_RESPONSE_CODE = 5;
+  AI_RICH_RESPONSE_DYNAMIC = 6;
+  AI_RICH_RESPONSE_MAP = 7;
+  AI_RICH_RESPONSE_LATEX = 8;
+  AI_RICH_RESPONSE_CONTENT_ITEMS = 9;
+}
+
+message AIRichResponseImageURL {
+  optional string imagePreviewUrl = 1;
+  optional string imageHighResUrl = 2;
+  optional string sourceUrl = 3;
+}
+
+message AIRichResponseGridImageMetadata {
+  optional AIRichResponseImageURL gridImageUrl = 1;
+  repeated AIRichResponseImageURL imageUrls = 2;
+}
+
+message AIRichResponseInlineImageMetadata {
+  optional AIRichResponseImageURL imageUrl = 1;
+  optional string imageText = 2;
+  optional AIRichResponseImageAlignment alignment = 3;
+  optional string tapLinkUrl = 4;
+
+  enum AIRichResponseImageAlignment {
+    AI_RICH_RESPONSE_IMAGE_LAYOUT_LEADING_ALIGNED = 0;
+    AI_RICH_RESPONSE_IMAGE_LAYOUT_TRAILING_ALIGNED = 1;
+    AI_RICH_RESPONSE_IMAGE_LAYOUT_CENTER_ALIGNED = 2;
+  }
+}
+
+message AIRichResponseCodeMetadata {
+  optional string codeLanguage = 1;
+  repeated AIRichResponseCodeBlock codeBlocks = 2;
+
+  message AIRichResponseCodeBlock {
+    optional AIRichResponseCodeHighlightType highlightType = 1;
+    optional string codeContent = 2;
+  }
+
+  enum AIRichResponseCodeHighlightType {
+    AI_RICH_RESPONSE_CODE_HIGHLIGHT_DEFAULT = 0;
+    AI_RICH_RESPONSE_CODE_HIGHLIGHT_KEYWORD = 1;
+    AI_RICH_RESPONSE_CODE_HIGHLIGHT_METHOD = 2;
+    AI_RICH_RESPONSE_CODE_HIGHLIGHT_STRING = 3;
+    AI_RICH_RESPONSE_CODE_HIGHLIGHT_NUMBER = 4;
+    AI_RICH_RESPONSE_CODE_HIGHLIGHT_COMMENT = 5;
+  }
+}
+
+message AIRichResponseTableMetadata {
+  repeated AIRichResponseTableRow rows = 1;
+  optional string title = 2;
+
+  message AIRichResponseTableRow {
+    repeated string items = 1;
+    optional bool isHeading = 2;
+  }
+}
+
+message AIRichResponseDynamicMetadata {
+  optional AIRichResponseDynamicMetadataType type = 1;
+  optional uint64 version = 2;
+  optional string url = 3;
+  optional uint32 loopCount = 4;
+
+  enum AIRichResponseDynamicMetadataType {
+    AI_RICH_RESPONSE_DYNAMIC_METADATA_TYPE_UNKNOWN = 0;
+    AI_RICH_RESPONSE_DYNAMIC_METADATA_TYPE_IMAGE = 1;
+    AI_RICH_RESPONSE_DYNAMIC_METADATA_TYPE_GIF = 2;
+  }
+}
+
+message AIRichResponseLatexMetadata {
+  optional string text = 1;
+  repeated AIRichResponseLatexExpression expressions = 2;
+
+  message AIRichResponseLatexExpression {
+    optional string latexExpression = 1;
+    optional string url = 2;
+    optional double width = 3;
+    optional double height = 4;
+    optional double fontHeight = 5;
+    optional double imageTopPadding = 6;
+    optional double imageLeadingPadding = 7;
+    optional double imageBottomPadding = 8;
+    optional double imageTrailingPadding = 9;
+  }
+}
+
+message AIRichResponseMapMetadata {
+  optional double centerLatitude = 1;
+  optional double centerLongitude = 2;
+  optional double latitudeDelta = 3;
+  optional double longitudeDelta = 4;
+  repeated AIRichResponseMapAnnotation annotations = 5;
+  optional bool showInfoList = 6;
+
+  message AIRichResponseMapAnnotation {
+    optional uint32 annotationNumber = 1;
+    optional double latitude = 2;
+    optional double longitude = 3;
+    optional string title = 4;
+    optional string body = 5;
+  }
+}
+
+message AIRichResponseContentItemsMetadata {
+  repeated AIRichResponseContentItemMetadata itemsMetadata = 1;
+  optional ContentType contentType = 2;
+
+  message AIRichResponseContentItemMetadata {
+    optional AIRichResponseReelItem reelItem = 1;
+  }
+
+  message AIRichResponseReelItem {
+    optional string title = 1;
+    optional string profileIconUrl = 2;
+    optional string thumbnailUrl = 3;
+    optional string videoUrl = 4;
+  }
+
+  enum ContentType {
+    DEFAULT = 0;
+    CAROUSEL = 1;
   }
 }

@@ -4,6 +4,19 @@
 import type { FileDescriptor } from '../loader/proto-registry.js'
 import type { MessageAssociation } from './waMessage.js'
 
+export const BotSignatureVerificationUseCaseProof_BotSignatureUseCase = {
+  UNSPECIFIED: 0,
+  WA_BOT_MSG: 1,
+  WA_TEE_BOT_MSG: 2,
+} as const
+export type BotSignatureVerificationUseCaseProof_BotSignatureUseCase = (typeof BotSignatureVerificationUseCaseProof_BotSignatureUseCase)[keyof typeof BotSignatureVerificationUseCaseProof_BotSignatureUseCase]
+
+export const SessionTransparencyMetadata_SessionTransparencyType = {
+  UNKNOWN_TYPE: 0,
+  NY_AI_SAFETY_DISCLAIMER: 1,
+} as const
+export type SessionTransparencyMetadata_SessionTransparencyType = (typeof SessionTransparencyMetadata_SessionTransparencyType)[keyof typeof SessionTransparencyMetadata_SessionTransparencyType]
+
 export const HistorySyncNotification_HistorySyncType = {
   INITIAL_BOOTSTRAP: 0,
   INITIAL_STATUS_V3: 1,
@@ -37,7 +50,37 @@ export interface MessageContextInfo {
   messageSecret?: Uint8Array | null
   paddingBytes?: Uint8Array | null
   messageAddOnDurationInSecs?: number | null
+  botMetadata?: BotMetadata | null
   messageAssociation?: MessageAssociation | null
+}
+
+export interface BotMetadata {
+  personaId?: string | null
+  invokerJid?: string | null
+  timezone?: string | null
+  messageDisclaimerText?: string | null
+  aiConversationContext?: Uint8Array | null
+  conversationStarterPromptId?: string | null
+  botResponseId?: string | null
+  verificationMetadata?: BotSignatureVerificationMetadata | null
+  sessionTransparencyMetadata?: SessionTransparencyMetadata | null
+}
+
+export interface BotSignatureVerificationMetadata {
+  proofs?: Array<BotSignatureVerificationUseCaseProof> | null
+}
+
+export interface BotSignatureVerificationUseCaseProof {
+  version?: number | null
+  useCase?: number | null
+  signature?: Uint8Array | null
+  certificateChain?: Array<Uint8Array> | null
+}
+
+export interface SessionTransparencyMetadata {
+  disclaimerText?: string | null
+  hcaId?: string | null
+  sessionTransparencyType?: number | null
 }
 
 export interface HistorySyncNotification {
@@ -191,12 +234,172 @@ export const waCommonDescriptor: FileDescriptor = {
           "packed": false
         },
         {
+          "name": "botMetadata",
+          "number": 7,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.BotMetadata"
+        },
+        {
           "name": "messageAssociation",
           "number": 10,
           "type": "message",
           "label": "optional",
           "packed": false,
           "typeName": "corvus.MessageAssociation"
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.BotMetadata",
+      "name": "BotMetadata",
+      "fields": [
+        {
+          "name": "personaId",
+          "number": 2,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "invokerJid",
+          "number": 5,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "timezone",
+          "number": 8,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "messageDisclaimerText",
+          "number": 11,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "aiConversationContext",
+          "number": 20,
+          "type": "bytes",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "conversationStarterPromptId",
+          "number": 25,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "botResponseId",
+          "number": 26,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "verificationMetadata",
+          "number": 27,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.BotSignatureVerificationMetadata"
+        },
+        {
+          "name": "sessionTransparencyMetadata",
+          "number": 33,
+          "type": "message",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.SessionTransparencyMetadata"
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.BotSignatureVerificationMetadata",
+      "name": "BotSignatureVerificationMetadata",
+      "fields": [
+        {
+          "name": "proofs",
+          "number": 1,
+          "type": "message",
+          "label": "repeated",
+          "packed": false,
+          "typeName": "corvus.BotSignatureVerificationUseCaseProof"
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.BotSignatureVerificationUseCaseProof",
+      "name": "BotSignatureVerificationUseCaseProof",
+      "fields": [
+        {
+          "name": "version",
+          "number": 1,
+          "type": "int32",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "useCase",
+          "number": 2,
+          "type": "enum",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.BotSignatureVerificationUseCaseProof.BotSignatureUseCase"
+        },
+        {
+          "name": "signature",
+          "number": 3,
+          "type": "bytes",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "certificateChain",
+          "number": 4,
+          "type": "bytes",
+          "label": "repeated",
+          "packed": false
+        }
+      ],
+      "oneofs": []
+    },
+    {
+      "fullName": "corvus.SessionTransparencyMetadata",
+      "name": "SessionTransparencyMetadata",
+      "fields": [
+        {
+          "name": "disclaimerText",
+          "number": 1,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "hcaId",
+          "number": 2,
+          "type": "string",
+          "label": "optional",
+          "packed": false
+        },
+        {
+          "name": "sessionTransparencyType",
+          "number": 3,
+          "type": "enum",
+          "label": "optional",
+          "packed": false,
+          "typeName": "corvus.SessionTransparencyMetadata.SessionTransparencyType"
         }
       ],
       "oneofs": []
@@ -316,6 +519,23 @@ export const waCommonDescriptor: FileDescriptor = {
     }
   ],
   "enums": [
+    {
+      "fullName": "corvus.BotSignatureVerificationUseCaseProof.BotSignatureUseCase",
+      "name": "BotSignatureUseCase",
+      "values": {
+        "UNSPECIFIED": 0,
+        "WA_BOT_MSG": 1,
+        "WA_TEE_BOT_MSG": 2
+      }
+    },
+    {
+      "fullName": "corvus.SessionTransparencyMetadata.SessionTransparencyType",
+      "name": "SessionTransparencyType",
+      "values": {
+        "UNKNOWN_TYPE": 0,
+        "NY_AI_SAFETY_DISCLAIMER": 1
+      }
+    },
     {
       "fullName": "corvus.HistorySyncNotification.HistorySyncType",
       "name": "HistorySyncType",

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import {
   createSockExtras, createProtoMessageCodec, generateMessageContent, parseChannelCode, parseChannelUrl, ChannelManager, DEFAULT_CHANNEL_QUERY_IDS,
   renderRichHtml, buildRichMessage, htmlToWhatsApp, streamAiResponse, splitForStreaming, AI_BOT_NODE, isAnimatedWebp, prepareAnimatedSticker,
+  getMediaType, getMessageType, getContentType, normalizeMessageContent, extractStickerAudio, extractMedia, attachContextInfo,
   type AiStreamDeps, type BinaryNode, type WAMessage, type MessageKey,
 } from '../../src/index.ts'
 const ok = (n: string) => console.log(n, 'ok')
@@ -23,6 +24,9 @@ const roundTrip = (c: any) => codec.decode(codec.encode(c)) as any
   assert.equal(htmlToWhatsApp('<p>satu</p><p>dua &amp; &lt;3&gt; &#128512;</p>'), 'satu\n\ndua & <3> 😀')
   assert.equal(htmlToWhatsApp('<ul><li>a</li><li>b<ul><li>c</li></ul></li></ul><ol start="3"><li>x</li><li>y</li></ol>'), '• a\n• b\n  • c\n\n3. x\n4. y')
   assert.equal(htmlToWhatsApp('<pre>function a() {\n  return 1\n}</pre>'), '```\nfunction a() {\n  return 1\n}\n```')
+  assert.equal(htmlToWhatsApp('<table><caption>Harga</caption><tr><th>Menu</th><th>Rp</th></tr><tr><td>Kopi <b>susu</b></td><td>18k</td></tr><tr><td>Teh</td><td>8k</td></tr></table>'), '*Harga*\n```\nMenu      | Rp\n----------+----\nKopi susu | 18k\nTeh       | 8k\n```')
+  assert.equal(htmlToWhatsApp('a<table><tbody><tr><td>x</td></tr></tbody></table>b'), 'a\n```\nx\n```\nb')
+  assert.equal(htmlToWhatsApp('<table></table>ok'), 'ok')
   assert.equal(htmlToWhatsApp('<script>alert(1)</script><style>.a{}</style>aman'), 'aman')
   assert.equal(htmlToWhatsApp('<blockquote>kutip<br>dua</blockquote>'), '> kutip\n> dua')
   const r = renderRichHtml('Lihat <a href="https://example.com/a?b=1&amp;c=2">situs</a>, <a href="https://x.id">https://x.id</a>, <a href="javascript:alert(1)">jahat</a>')
@@ -77,10 +81,35 @@ const roundTrip = (c: any) => codec.decode(codec.encode(c)) as any
   sent.length = 0
   const made = await extras.createChannel('  Kanal Astra ', { description: 'Deskripsi', picture: jpeg })
   assert.equal(made.id, '120363999@newsletter'); assert.equal(made.pictureUpdated, true); assert.equal(made.url, 'https://whatsapp.com/channel/0029VaABCdef12'); assert.ok(created)
-  const createVars = JSON.parse(Buffer.from((sent[0]!.content![0] as BinaryNode).content as Buffer).toString()).variables.newsletter_input; assert.equal(createVars.name, 'Kanal Astra')
+  const createVars = JSON.parse(Buffer.from((sent[0]!.content![0] as BinaryNode).content as Buffer).toString()).variables.input; assert.equal(createVars.name, 'Kanal Astra')
   const upd = JSON.parse(Buffer.from((sent[1]!.content![0] as BinaryNode).content as Buffer).toString()).variables; assert.equal(upd.newsletter_id, '120363999@newsletter'); assert.deepEqual([...Buffer.from(upd.updates.picture, 'base64').subarray(0, 2)], [0xff, 0xd8])   // JPEG (dikecilkan/dipotong sharp bila terpasang)
   await assert.rejects(extras.createChannel('   '), /kosong/)
+  // gaya Baileys: newsletterCreate(nama, deskripsi, reaksi, foto) + removePicture
+  sent.length = 0
+  const viaBaileysStyle: any = await (extras as any).newsletterCreate('Kanal B', 'D', 'ALL', jpeg); assert.equal(viaBaileysStyle.pictureUpdated, true); assert.equal(viaBaileysStyle.id, '120363999@newsletter')
+  sent.length = 0; await (extras as any).newsletterRemovePicture('120363999@newsletter'); assert.equal(JSON.parse(Buffer.from((sent[0]!.content![0] as BinaryNode).content as Buffer).toString()).variables.updates.picture, '')
   await assert.rejects(extras.createChannel('X', { picture: Buffer.from('bukan gambar sama sekali') }), (e: any) => e.code === 'ERR_VALIDATION' || e.code === 'ERR_MEDIA_UNSUPPORTED')
+  // create: bentuk permintaan baru ditolak (Bad Request) → otomatis jatuh ke bentuk lama
+  {
+    const seen: string[] = []
+    const err = (m: string) => ({ tag: 'iq', attrs: {}, content: [{ tag: 'result', attrs: {}, content: Buffer.from(JSON.stringify({ errors: [{ message: m }] })) }] }) as BinaryNode
+    const shapeOf = (n: BinaryNode) => Object.keys(JSON.parse(Buffer.from((n.content![0] as BinaryNode).content as Buffer).toString()).variables)[0]!
+    const fb = new ChannelManager({ query: async (n) => { const k = shapeOf(n); seen.push(k); return k === 'newsletter_input' && seen.length >= 3 ? mex({ xwa2_newsletter_create: meta }) : err('Bad Request') }, sendNode: async () => {}, generateTag: () => 'T', codec })
+    const m = await fb.create('Kanal', 'Desk'); assert.equal(m?.id, '120363999@newsletter'); assert.deepEqual(seen, ['input', 'input', 'newsletter_input'])
+    // semua bentuk ditolak → satu error jelas yang menyebut Doc-ID
+    const dead = new ChannelManager({ query: async () => err('Bad Request'), sendNode: async () => {}, generateTag: () => 'T', codec })
+    await assert.rejects(dead.create('Kanal'), (e: any) => /ditolak server pada 4 bentuk/.test(e.message) && /channelQueryIds\.create/.test(e.message) && e.data.operation === 'create' && e.data.attempts.length === 4)
+    // kegagalan koneksi tidak dicoba ulang dengan bentuk lain
+    let calls = 0
+    const down = new ChannelManager({ query: async () => { calls++; throw new Error('Connection Closed') }, sendNode: async () => {}, generateTag: () => 'T', codec })
+    await assert.rejects(down.create('Kanal'), /Connection Closed/); assert.equal(calls, 1)
+    // foto: bentuk pertama ditolak, kedua diterima
+    let pics = 0
+    const pm = new ChannelManager({ query: async () => { pics++; return pics === 1 ? err('Bad Request') : mex({ x: meta }) }, sendNode: async () => {}, generateTag: () => 'T', codec })
+    await pm.updatePicture('120363999@newsletter', Buffer.from([0xff, 0xd8, 0xff])); assert.equal(pics, 2)
+    // ID bawaan = QueryIds Baileys 7.0.0-rc.9
+    assert.deepEqual([DEFAULT_CHANNEL_QUERY_IDS.create, DEFAULT_CHANNEL_QUERY_IDS.metadata, DEFAULT_CHANNEL_QUERY_IDS.mute, DEFAULT_CHANNEL_QUERY_IDS.unmute, DEFAULT_CHANNEL_QUERY_IDS.delete], ['8823471724422422', '6563316087068696', '29766401636284406', '9864994326891137', '30062808666639665'])
+  }
   ok('2. channel: variasi URL → kode, info() (ID/nama/deskripsi/pengikut), query-id bawaan + override, createChannel + foto')
 }
 
@@ -127,23 +156,50 @@ else {
   const run = (args: string[]) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...args]); assert.equal(r.status, 0, String(r.stderr)) }
   run(['-f', 'lavfi', '-i', 'testsrc=duration=2:size=320x240:rate=10', '-pix_fmt', 'yuv420p', join(dir, 't.mp4')]); run(['-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-c:a', 'libopus', join(dir, 'a.ogg')])
   run(['-f', 'lavfi', '-i', 'testsrc=duration=2:size=320x240:rate=10', '-f', 'lavfi', '-i', 'sine=frequency=330:duration=2', '-shortest', '-pix_fmt', 'yuv420p', '-c:a', 'aac', join(dir, 'sound.mp4')])
+  const stk0Seconds = (m: any[]) => m[0].input.raw.audioStickerMessage.message.stickerMessage.audioMessage.seconds
   const sentMsgs: Array<{ jid: string; input: any; options: any }> = []
   const core: any = {
+    config: { logger: { debug() {}, warn() {} } },
     media: {
+      downloadToBuffer: async (c: any) => (c.audioMessage.fileSha256 ? Buffer.from('rusak') : Buffer.from('ok')),
       readSource: async (s: any) => ('path' in s ? readFileSync(s.path) : Buffer.from(s.buffer)),
-      prepare: async (kind: string, src: any, o: any) => ({ [kind === 'sticker' ? 'stickerMessage' : 'audioMessage']: { kind, bytes: src.buffer.length, animated: kind === 'sticker' ? isAnimatedWebp(src.buffer) : undefined, meta: o?.sticker, ptt: kind === 'ptt' } }),
+      prepare: async (kind: string, src: any, o: any) => ({ [kind === 'sticker' ? 'stickerMessage' : 'audioMessage']: { kind, bytes: src.buffer.length, animated: kind === 'sticker' ? isAnimatedWebp(src.buffer) : undefined, meta: o?.sticker, ptt: kind === 'ptt', waveform: kind === 'ptt' ? Buffer.alloc(4) : undefined } }),
     },
     messages: { send: async (jid: string, input: any, options: any) => { sentMsgs.push({ jid, input, options }); return { message: { key: { remoteJid: jid, fromMe: true, id: `ID${sentMsgs.length}` }, message: input.raw } } } },
   }
   const { sendStickerAudio } = createSockExtras(core, (async () => ({})) as any)
-  const res = await sendStickerAudio('62812@s.whatsapp.net', { sticker: join(dir, 't.mp4'), audio: join(dir, 'a.ogg'), packName: 'Astra', publisher: 'Devl', gapMs: 0 })
-  assert.equal(res.animated, true); assert.equal(res.converted, true); assert.equal(sentMsgs.length, 2)
-  assert.equal(sentMsgs[0]!.input.raw.stickerMessage.animated, true); assert.deepEqual(sentMsgs[0]!.input.raw.stickerMessage.meta, { packName: 'Astra', publisher: 'Devl' })
-  assert.equal(sentMsgs[1]!.input.raw.audioMessage.ptt, true); assert.equal(sentMsgs[1]!.options.quoted.key.id, 'ID1')        // audio mengutip stiker
+  const res = await sendStickerAudio('62812@s.whatsapp.net', { sticker: join(dir, 't.mp4'), audio: join(dir, 'a.ogg'), packName: 'Astra', publisher: 'Devl' })
+  assert.equal(res.animated, true); assert.equal(res.converted, true); assert.equal(res.native, true); assert.equal(res.audioVerified, true); assert.ok(stk0Seconds(sentMsgs) >= 1); assert.equal(sentMsgs.length, 1)            // SATU pesan
+  const raw = sentMsgs[0]!.input.raw; const stk = raw.audioStickerMessage.message.stickerMessage
+  assert.equal(stk.premium, undefined); assert.equal(stk.animated, true); assert.deepEqual(stk.meta, { packName: 'Astra', publisher: 'Devl' })
+  assert.equal(stk.audioMessage.ptt, undefined); assert.equal(stk.audioMessage.waveform, undefined)                                            // sound sticker asli: tanpa ptt/waveform
+  // round-trip protobuf nyata: 134 > 1 > 26(sticker) > 26(audio), field 24 = 0, dan konten tetap terbaca sebagai stiker
+  const wire = { audioStickerMessage: { message: { stickerMessage: { url: 'https://x/s', mediaKey: Buffer.alloc(32, 1), mimetype: 'image/webp', isAnimated: true, premium: 0, audioMessage: { url: 'https://x/a', mimetype: 'audio/ogg; codecs=opus', mediaKey: Buffer.alloc(32, 2), fileSha256: Buffer.alloc(32, 3), fileEncSha256: Buffer.alloc(32, 4), directPath: '/v/a', fileLength: 1234, seconds: 2, mediaKeyTimestamp: 1700000000 } } } } }
+  const bytes = Buffer.from(codec.encode(wire as any)); assert.equal(bytes.subarray(0, 2).toString('hex'), 'b208'); assert.ok(bytes.includes(Buffer.from([0xc0, 0x01, 0x00])), 'field 24 = 0 ikut terkirim')   // (134<<3)|2 = 1074 -> b2 08
+  const back = roundTrip(wire); assert.equal(back.audioStickerMessage.message.stickerMessage.audioMessage.seconds, 2); assert.equal(back.audioStickerMessage.message.stickerMessage.premium, 0)
+  assert.equal(getMediaType(wire as any), 'sticker'); assert.equal(getMessageType(wire as any), 'media')                                       // stanza <enc mediatype="sticker">
+  assert.equal(getContentType(normalizeMessageContent(back)), 'stickerMessage')
+  assert.equal(extractStickerAudio(back)!.directPath, '/v/a'); assert.equal(extractMedia(back)!.type, 'sticker')
+  const quoted = attachContextInfo(wire as any, { stanzaId: 'Q1', participant: 'a@s.whatsapp.net' }) as any
+  assert.equal(quoted.audioStickerMessage.message.stickerMessage.contextInfo.stanzaId, 'Q1')                                                    // quote masuk ke dalam stiker
+  // variant strict: field 24 = 0 ikut terkirim
+  sentMsgs.length = 0
+  await sendStickerAudio('62812@s.whatsapp.net', { sticker: join(dir, 't.mp4'), audio: join(dir, 'a.ogg'), variant: 'strict' }); assert.equal(sentMsgs[0]!.input.raw.audioStickerMessage.message.stickerMessage.premium, 0)
+  // verifikasi unggahan: hash hasil unduh tidak cocok → tidak ada yang terkirim
+  sentMsgs.length = 0
+  const origPrepare = core.media.prepare
+  core.media.prepare = async (k: string, s: any, o: any) => { const r = await origPrepare(k, s, o); if (k === 'ptt') r.audioMessage.fileSha256 = Buffer.alloc(32, 9); return r }
+  await assert.rejects(sendStickerAudio('62812@s.whatsapp.net', { sticker: join(dir, 't.mp4'), audio: join(dir, 'a.ogg') }), /hash hasil unduhan tidak cocok/); assert.equal(sentMsgs.length, 0)
+  const ok2 = await sendStickerAudio('62812@s.whatsapp.net', { sticker: join(dir, 't.mp4'), audio: join(dir, 'a.ogg'), verify: false }); assert.equal(ok2.audioVerified, undefined)
+  core.media.prepare = origPrepare
+  // mode lama: dua pesan, audio mengutip stiker
+  sentMsgs.length = 0
+  const sep = await sendStickerAudio('62812@s.whatsapp.net', { sticker: join(dir, 't.mp4'), audio: join(dir, 'a.ogg'), separate: true, gapMs: 0 })
+  assert.equal(sep.native, false); assert.equal(sentMsgs.length, 2); assert.equal(sentMsgs[1]!.input.raw.audioMessage.ptt, true); assert.equal(sentMsgs[1]!.options.quoted.key.id, 'ID1')
   // satu video bersuara dipakai untuk stiker DAN audio (kasus perintah .sa)
   sentMsgs.length = 0
   const vid = readFileSync(join(dir, 'sound.mp4'))
-  const same = await sendStickerAudio('62812@s.whatsapp.net', { sticker: vid, audio: vid, gapMs: 0 }); assert.equal(same.animated, true); assert.equal(sentMsgs[1]!.input.raw.audioMessage.kind, 'ptt')
+  const same = await sendStickerAudio('62812@s.whatsapp.net', { sticker: vid, audio: vid }); assert.equal(same.animated, true); assert.equal(sentMsgs.length, 1)
   // video tanpa suara → error jelas, tidak ada yang terkirim
   sentMsgs.length = 0
   await assert.rejects(sendStickerAudio('62812@s.whatsapp.net', { sticker: join(dir, 't.mp4'), audio: join(dir, 't.mp4') }), /tidak memiliki suara/); assert.equal(sentMsgs.length, 0)
@@ -154,9 +210,9 @@ else {
   await assert.rejects(sendStickerAudio('62812@s.whatsapp.net', { sticker: staticWebp, audio: join(dir, 'a.ogg') }), /statis/)
   await assert.rejects(sendStickerAudio('120363@newsletter', { sticker: join(dir, 't.mp4'), audio: join(dir, 'a.ogg') }), /newsletter/)
   assert.equal(sentMsgs.length, 0)
-  const staticOk = await sendStickerAudio('62812@s.whatsapp.net', { sticker: staticWebp, audio: join(dir, 'a.ogg'), requireAnimated: false, gapMs: 0, ptt: false }); assert.equal(staticOk.animated, false); assert.equal(sentMsgs[1]!.input.raw.audioMessage.ptt, false)
+  const staticOk = await sendStickerAudio('62812@s.whatsapp.net', { sticker: staticWebp, audio: join(dir, 'a.ogg'), requireAnimated: false }); assert.equal(staticOk.animated, false); assert.equal(staticOk.native, true)
   await assert.rejects(prepareAnimatedSticker(Buffer.from('bukan stiker sama sekali, jelas bukan')), /tidak dikenali/)
-  ok('4. sendStickerAudio: konversi mp4→WebP animasi, validasi sebelum kirim, audio mengutip stiker')
+  ok('4. sendStickerAudio: SATU pesan sound sticker (134>1>26>26), round-trip protobuf, mediatype, quote, mode separate')
 }
 
 // ------------------------------------------------------------ 5. Poll / event / CTA

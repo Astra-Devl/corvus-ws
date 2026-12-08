@@ -127,6 +127,49 @@ const wrap = (marker: Marker, inner: string, ctx: Ctx): string => {
   return m[2] ? `${m[1]}${marker}${m[2]}${marker}${m[3]}` : inner
 }
 
+
+/** Lebar tampilan kasar: karakter CJK/emoji dihitung 2 kolom. */
+function displayWidth(text: string): number {
+  let width = 0
+  for (const ch of text) {
+    const code = ch.codePointAt(0)!
+    width += code >= 0x1100 && (code <= 0x115f || (code >= 0x2e80 && code <= 0xa4cf) || (code >= 0xac00 && code <= 0xd7a3) || (code >= 0xf900 && code <= 0xfaff) || (code >= 0xfe30 && code <= 0xfe6f) || (code >= 0xff00 && code <= 0xff60) || code >= 0x1f300) ? 2 : 1
+  }
+  return width
+}
+
+const PLAIN_CTX: Ctx = { markers: new Set<Marker>(['*', '_', '~', '`']), pre: false, listDepth: 0 }
+
+/** `<table>` → blok monospace berkolom rata (WhatsApp tidak punya tabel asli untuk bot biasa). */
+function renderTable(node: ElementNode, opts: Required<RichRenderOptions>, links: RichLink[]): string {
+  const rows: Array<{ cells: string[]; heading: boolean }> = []
+  let caption = ''
+  const cellText = (n: ElementNode): string => renderChildren(n.children, PLAIN_CTX, opts, links).replace(/\s+/g, ' ').trim()
+  const collect = (nodes: HtmlNode[]): void => {
+    for (const n of nodes) {
+      if (n.type !== 'element') continue
+      if (n.tag === 'caption') caption = cellText(n)
+      else if (n.tag === 'thead' || n.tag === 'tbody' || n.tag === 'tfoot') collect(n.children)
+      else if (n.tag === 'tr') {
+        const cells = n.children.filter((c): c is ElementNode => c.type === 'element' && (c.tag === 'td' || c.tag === 'th'))
+        if (cells.length > 0) rows.push({ cells: cells.map(cellText), heading: cells.every((c) => c.tag === 'th') })
+      }
+    }
+  }
+  collect(node.children)
+  if (rows.length === 0) return ''
+
+  const columns = Math.max(...rows.map((r) => r.cells.length))
+  const widths = Array.from({ length: columns }, (_, i) => Math.max(...rows.map((r) => displayWidth(r.cells[i] ?? '')), 1))
+  const line = (cells: string[]): string => widths.map((w, i) => { const c = cells[i] ?? ''; return c + ' '.repeat(w - displayWidth(c)) }).join(' | ').trimEnd()
+  const out: string[] = []
+  rows.forEach((row, i) => {
+    out.push(line(row.cells))
+    if (i === 0 && row.heading) out.push(widths.map((w) => '-'.repeat(w)).join('-+-'))
+  })
+  return `${caption ? `\n*${caption.replace(/\*/g, '')}*` : ''}\n\`\`\`\n${out.join('\n')}\n\`\`\`\n`
+}
+
 function renderChildren(nodes: HtmlNode[], ctx: Ctx, opts: Required<RichRenderOptions>, links: RichLink[]): string {
   let out = ''
   for (const node of nodes) {
@@ -164,6 +207,9 @@ function renderChildren(nodes: HtmlNode[], ctx: Ctx, opts: Required<RichRenderOp
         out += `\n\`\`\`\n${body}\n\`\`\`\n`
         break
       }
+      case 'table':
+        out += renderTable(node, opts, links)
+        break
       case 'a': {
         const href = (node.attrs.href ?? '').trim()
         const label = inner().trim()

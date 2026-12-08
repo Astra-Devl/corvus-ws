@@ -46,6 +46,9 @@ const WRAPPERS = [
   'documentWithCaptionMessage',
   'editedMessage',
   'deviceSentMessage',
+  'audioStickerMessage', // sound sticker: 134 > Message > stickerMessage
+  'lottieStickerMessage', // stiker Lottie: 74 > Message > stickerMessage
+  'botForwardedMessage', // respons AI yang diteruskan: 104 > Message > richResponseMessage
 ] as const
 
 /** Buka pembungkus (ephemeral, view-once, dll.) sampai ke konten sebenarnya. */
